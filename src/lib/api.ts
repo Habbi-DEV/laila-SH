@@ -103,7 +103,10 @@ export const UploadAPI = {
     api<{ url: string; path: string }>('/api/upload', { method: 'POST', ...jbody({ fileName, fileBase64, contentType }) }),
   pendingImages: () => api<{ urls: string[] }>('/api/upload?type=convert'),
   convertImage: (url: string) =>
-    api<{ url: string; before: number; after: number }>('/api/upload?type=convert', { method: 'POST', ...jbody({ url }) })
+    api<{ url: string; before: number; after: number }>('/api/upload?type=convert', { method: 'POST', ...jbody({ url }) }),
+  unusedImages: () => api<{ files: { name: string; size: number }[] }>('/api/upload?type=unused'),
+  deleteUnused: (names: string[]) =>
+    api<{ deleted: number }>('/api/upload?type=unused', { method: 'POST', ...jbody({ names }) })
 };
 
 // ==========================================

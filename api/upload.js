@@ -1,4 +1,4 @@
-import { toWebp, saveWebp, pendingImages, convertImage } from './_utils/images.js';
+import { toWebp, saveWebp, pendingImages, convertImage, unusedImages, deleteUnused } from './_utils/images.js';
 import { verifyAdmin } from './_utils/verify-admin.js';
 import { HttpError, sendError } from './_utils/http.js';
 
@@ -17,6 +17,11 @@ export default async function handler(req, res) {
     if (req.query?.type === 'convert') {
       if (req.method === 'GET') return res.status(200).json({ urls: await pendingImages() });
       if (req.method === 'POST') return res.status(200).json(await convertImage(req.body?.url));
+    }
+
+    if (req.query?.type === 'unused') {
+      if (req.method === 'GET') return res.status(200).json({ files: await unusedImages() });
+      if (req.method === 'POST') return res.status(200).json(await deleteUnused(req.body?.names));
     }
 
     if (req.method === 'POST') {

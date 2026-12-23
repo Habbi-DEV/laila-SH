@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Plus, Pencil, Trash2, Search, Package } from 'lucide-react';
 import PhotoOptimizer from '../../components/admin/PhotoOptimizer';
+import PhotoCleanup from '../../components/admin/PhotoCleanup';
 import AdminShell from '../../components/admin/AdminShell';
 import Spinner from '../../components/customer/Spinner';
 import { ProductsAPI } from '../../lib/api';
@@ -35,6 +36,7 @@ export default function AdminProducts() {
         <Link to="/admin/products/new" className="tap w-10 h-10 rounded-full bg-burgundy text-white flex items-center justify-center shadow-lift shrink-0"><Plus size={20} /></Link>
       </div>
       <PhotoOptimizer onDone={refresh} />
+      <PhotoCleanup />
       <div className="relative mb-4 lg:max-w-sm">
         <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-ink/40" />
         <input value={q} onChange={e => setQ(e.target.value)} placeholder="Rechercher..."
