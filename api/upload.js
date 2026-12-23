@@ -1,8 +1,19 @@
+import sharp from 'sharp';
 import supabase from './_utils/db-client.js';
 import { verifyAdmin } from './_utils/verify-admin.js';
 import { HttpError, sendError } from './_utils/http.js';
 
-const ALLOWED = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
+const ALLOWED = ['image/jpeg', 'image/png', 'image/webp'];
+
+// Tout est enregistré en WebP. Le navigateur envoie déjà du WebP, sauf Safari (iPhone, Mac).
+async function toWebp(buffer, contentType) {
+  if (contentType === 'image/webp') return buffer;
+  try {
+    return await sharp(buffer).rotate().resize(1600, 1600, { fit: 'inside', withoutEnlargement: true }).webp({ quality: 75 }).toBuffer();
+  } catch {
+    throw new HttpError(400, 'Image illisible : utilisez JPG, PNG ou WebP');
+  }
+}
 
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -18,14 +29,13 @@ export default async function handler(req, res) {
       const { fileName, fileBase64, contentType } = req.body;
       if (!fileBase64) return res.status(400).json({ error: 'بيانات الملف المرفوع غير مكتملة' });
       
-      const buffer = Buffer.from(fileBase64, 'base64');
-      const ext = ALLOWED[contentType];
-      if (!ext) throw new HttpError(400, 'Format non accepté : utilisez JPG, PNG ou WebP');
+      if (!ALLOWED.includes(contentType)) throw new HttpError(400, 'Format non accepté : utilisez JPG, PNG ou WebP');
+      const buffer = await toWebp(Buffer.from(fileBase64, 'base64'), contentType);
       const base = String(fileName || 'image').replace(/\.[^.]*$/, '').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 60);
-      const path = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}_${base}.${ext}`;
+      const path = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}_${base}.webp`;
       
       const { data, error } = await supabase.storage.from('product-images').upload(path, buffer, {
-        contentType,
+        contentType: 'image/webp',
         cacheControl: '31536000',
         upsert: false
       });

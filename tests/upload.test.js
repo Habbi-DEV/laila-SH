@@ -1,5 +1,6 @@
 import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
+import sharp from 'sharp';
 
 const uploads = [];
 mock.module('../api/_utils/db-client.js', { defaultExport: { storage: { from: () => ({
@@ -15,16 +16,29 @@ const post = async body => {
   return res;
 };
 
-test('photo PNG convertie en JPEG : extension et type suivent le contenu envoyé', async () => {
-  const res = await post({ fileName: 'été 1.png', fileBase64: Buffer.from('img').toString('base64'), contentType: 'image/jpeg' });
+test('un JPEG (Safari) est converti en WebP et réduit', async () => {
+  const jpeg = await sharp({ create: { width: 2400, height: 1200, channels: 3, background: '#a33' } }).jpeg().toBuffer();
+  const res = await post({ fileName: 'été 1.jpg', fileBase64: jpeg.toString('base64'), contentType: 'image/jpeg' });
   assert.equal(res.code, 200);
-  assert.match(uploads[0].path, /^[\w-]+\.jpg$/);
-  assert.equal(uploads[0].opts.contentType, 'image/jpeg');
-  assert.equal(uploads[0].buffer.toString(), 'img');
+  assert.match(uploads[0].path, /^[\w-]+\.webp$/);
+  assert.equal(uploads[0].opts.contentType, 'image/webp');
+  const meta = await sharp(uploads[0].buffer).metadata();
+  assert.deepEqual([meta.format, meta.width, meta.height], ['webp', 1600, 800]);
+});
+
+test('un WebP déjà compressé est enregistré tel quel', async () => {
+  const res = await post({ fileName: 'a.png', fileBase64: Buffer.from('webp').toString('base64'), contentType: 'image/webp' });
+  assert.equal(res.code, 200);
+  assert.equal(uploads[1].buffer.toString(), 'webp');
+});
+
+test('une image corrompue est refusée', async () => {
+  const res = await post({ fileName: 'a.jpg', fileBase64: Buffer.from('xx').toString('base64'), contentType: 'image/jpeg' });
+  assert.equal(res.code, 400);
 });
 
 test('un SVG est refusé', async () => {
   const res = await post({ fileName: 'x.svg', fileBase64: 'AAAA', contentType: 'image/svg+xml' });
   assert.equal(res.code, 400);
-  assert.equal(uploads.length, 1);
+  assert.equal(uploads.length, 2);
 });
