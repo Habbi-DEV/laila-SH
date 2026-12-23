@@ -179,7 +179,7 @@ test('expédition : sans configuration ou en cas de refus, rien ne change', asyn
   process.env.ZR_API_KEY = ' k\n\u200b';
   zr.fail = () => { throw new DOMException('x', 'TimeoutError'); };
   assert.match((await ship(body.id)).body.error, /trop de temps/);
-  for (const [status, text] of [[401, /token/], [403, /ZR_TENANT_ID/]]) {
+  for (const [status, text] of [[401, /finit par/], [403, /ZR_TENANT_ID/]]) {
     zr.fail = () => new Response('', { status });
     const r = await ship(body.id);
     assert.equal(r.code, 502);
@@ -193,6 +193,20 @@ test('expédition : sans configuration ou en cas de refus, rien ne change', asyn
   assert.match((await ship(body.id)).body.error, /Name too long/);
   assert.equal(db.orders[0].status, 'pending');
   assert.equal(db.order_tracking.length, 0);
+});
+
+test('clé ZR Express : texte complet du bouton « Copier » accepté', async t => {
+  const { body } = await place();
+  state.user = ADMIN;
+  const zr = connectZr(t);
+  zr.memberships = []; // le compte vient alors du texte copié
+  for (const text of ['{\n  "secretKey": "k",\n  "tenantId": "tenant-1",\n  "createdAt": "2026-12-23T18:12:00.000Z",\n  "expireInDays": 365\n}',
+    '“secretKey”:\u00a0“k”, “tenantId”: “tenant-1”']) {
+    process.env.ZR_API_KEY = text;
+    clearCache();
+    assert.equal((await call(orders, 'POST', { type: 'carrier-check' }, {})).code, 200, text);
+  }
+  assert.equal((await ship(body.id)).code, 200);
 });
 
 test('expédition à domicile : colis complet, une seule fois, ancien faux numéro remplacé', async t => {
