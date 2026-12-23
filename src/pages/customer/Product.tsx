@@ -1,14 +1,15 @@
 import { useEffect, useState, useRef } from 'react';
 import { useParams } from 'react-router-dom';
-import { Check, ShoppingBag, Share2 } from 'lucide-react';
+import { Banknote, Check, ShoppingBag, Share2 } from 'lucide-react';
 import TopBar from '../../components/customer/TopBar';
 import Img from '../../components/customer/Img';
+import OrderForm from '../../components/customer/OrderForm';
 import WhatsAppButton from '../../components/customer/WhatsAppButton';
 import { usePageMeta } from '../../lib/usePageMeta';
 import { ProductDetailSkeleton } from '../../components/customer/Skeleton';
 import { ProductsAPI } from '../../lib/api';
 import { addToCart, effectivePrice } from '../../lib/cart';
-import type { Product, ProductVariant } from '../../lib/types';
+import type { CartItem, Product, ProductVariant } from '../../lib/types';
 
 export default function ProductPage() {
   const { id } = useParams();
@@ -16,6 +17,7 @@ export default function ProductPage() {
   const [variants, setVariants] = useState<ProductVariant[]>([]);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState('');
+  const [sizeMissing, setSizeMissing] = useState(false);
   const [selVariant, setSelVariant] = useState(0);
   const [selSize, setSelSize] = useState<string | null>(null);
   const [imgIdx, setImgIdx] = useState(0);
@@ -23,10 +25,21 @@ export default function ProductPage() {
   const [shared, setShared] = useState(false);
   usePageMeta(product?.name, product?.description);
   const sizeRef = useRef<HTMLDivElement>(null);
+  const formRef = useRef<HTMLDivElement>(null);
+  const [formVisible, setFormVisible] = useState(false);
+  const [newPrice, setNewPrice] = useState<number | null>(null); // prix changé pendant la commande
+
+  // Le formulaire a son propre bouton : la barre du bas s'efface quand il est à l'écran.
+  useEffect(() => {
+    if (!formRef.current) return;
+    const o = new IntersectionObserver(([e]) => setFormVisible(e.isIntersecting), { rootMargin: '0px 0px -30% 0px' });
+    o.observe(formRef.current);
+    return () => o.disconnect();
+  }, [product]);
 
   useEffect(() => {
     if (!id) return;
-    setLoading(true); setErr(''); setProduct(null);
+    setLoading(true); setErr(''); setProduct(null); setNewPrice(null);
     ProductsAPI.getProductById(id)
       .then(d => {
         setProduct(d.product);
@@ -47,24 +60,36 @@ export default function ProductPage() {
 
   const variant = variants[selVariant];
   const images = variant?.images || [];
-  const final = product ? effectivePrice(Number(product.price), Number(product.discount || 0)) : 0;
+  const final = newPrice ?? (product ? effectivePrice(Number(product.price), Number(product.discount || 0)) : 0);
   const totalStock = variant?.sizes?.reduce((s, x) => s + Number(x.stock || 0), 0) || 0;
 
-  const handleAdd = () => {
-    if (!product || !variant) return;
-    if (!selSize) {
-      setErr('Veuillez choisir une taille');
-      sizeRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      return;
-    }
-    const ok = addToCart({
+  const askSize = () => {
+    setSizeMissing(true);
+    sizeRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
+
+  const item: CartItem | null = product && variant && selSize ? {
       key: `${product.id}-${variant.id}-${selSize}`,
       productId: product.id, variantId: variant.id,
       name: product.name, colorName: variant.color_name, colorHex: variant.color_hex,
       size: selSize, qty: 1, price: final, image: images[0] || '',
       maxQty: Number(variant.sizes.find(s => s.size === selSize)?.stock || 0),
-    });
-    if (!ok) { setErr('Vous avez déjà la quantité maximale de cet article dans votre panier'); return; }
+  } : null;
+
+  const handleOrder = () => {
+    if (!item) return askSize();
+    formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  // Stock changé pendant la commande : on relit les tailles disponibles.
+  const handleRefused = (prices?: Record<string, number>) => {
+    if (prices && item && item.key in prices) setNewPrice(prices[item.key]);
+    else if (id) ProductsAPI.getProductById(id).then(d => setVariants(d.variants || [])).catch(() => {});
+  };
+
+  const handleAdd = () => {
+    if (!item) return askSize();
+    if (!addToCart(item)) { setErr('وصلت إلى أقصى كمية متوفرة من هذا المقاس'); return; }
     setAdded(true); setErr('');
     setTimeout(() => setAdded(false), 1800);
   };
@@ -129,22 +154,22 @@ export default function ProductPage() {
         {shared && <p className="text-xs text-ink/60 text-center -mt-1">Lien copié</p>}
         </div>
 
-        <div className="px-5 pt-4">
-          <p className="text-xs text-gold tracking-[0.2em] uppercase mb-1">{product.category_name}</p>
+        <div dir="rtl" lang="ar" className="px-5 pt-4">
+          <p lang="fr" className="text-xs text-ink/70 mb-1">{product.category_name}</p>
           <div className="flex items-baseline justify-between gap-3">
-            <h1 className="font-serif text-xl leading-tight">{product.name}</h1>
+            <h1 lang="fr" className="font-serif text-xl leading-tight">{product.name}</h1>
             <div className="flex items-baseline gap-1.5 shrink-0">
-              {Number(product.discount) > 0 && <span className="text-xs text-ink/40 line-through">{Number(product.price).toFixed(0)} DA</span>}
-              <span className="text-base font-semibold text-burgundy whitespace-nowrap">{final.toFixed(0)} DA</span>
+              {Number(product.discount) > 0 && <span className="text-xs text-ink/40 line-through whitespace-nowrap" dir="ltr">{Number(product.price).toFixed(0)} DA</span>}
+              <span dir="ltr" className="text-xl font-semibold text-burgundy whitespace-nowrap">{final.toFixed(0)} DA</span>
             </div>
           </div>
           {Number(product.discount) > 0 && (
-            <span className="inline-block mt-1 text-xs bg-burgundy/10 text-burgundy px-2 py-0.5 rounded-full">−{product.discount}%</span>
+            <span dir="ltr" className="inline-block mt-1 text-xs bg-burgundy/10 text-burgundy px-2 py-0.5 rounded-full">−{product.discount}%</span>
           )}
 
           {variants.length > 0 && (
             <div className="mt-3">
-              <p className="text-sm text-ink/60 mb-1.5">Couleur — <span className="text-ink font-medium">{variant?.color_name}</span></p>
+              <p className="text-sm text-ink/60 mb-1.5">اللون: <bdi className="text-ink font-medium">{variant?.color_name}</bdi></p>
               <div className="flex gap-2 flex-wrap">
                 {variants.map((v, i) => (
                   <button key={v.id || i} aria-label={v.color_name} aria-pressed={selVariant === i} onClick={() => setSelVariant(i)} className="tap relative p-1.5 -m-1">
@@ -158,52 +183,56 @@ export default function ProductPage() {
           {variant && variant.sizes?.length > 0 && (
             <div className="mt-4" ref={sizeRef}>
               <div className="flex items-center justify-between mb-2.5">
-                <span className="text-sm font-medium">Taille</span>
-                {totalStock > 0 && totalStock <= 3 && <span className="text-xs text-rose">Plus que {totalStock} en stock</span>}
+                <span className="text-base font-medium">{selSize ? <>المقاس: <bdi>{selSize}</bdi></> : 'اختر المقاس'}</span>
+                {totalStock > 0 && totalStock <= 3 && <span className="text-xs text-rose">الكمية المتبقية: {totalStock}</span>}
               </div>
               <div className="grid grid-cols-[repeat(auto-fill,minmax(4rem,1fr))] gap-2">
                 {variant.sizes.map(s => {
                   const out = Number(s.stock) <= 0;
                   const sel = selSize === s.size;
                   return (
-                    <button key={s.size} disabled={out} onClick={() => { setSelSize(s.size); setErr(''); }}
-                      className={`tap h-11 rounded-xl text-sm font-medium border transition-all ${sel ? 'border-burgundy bg-burgundy text-white' : out ? 'border-bordergray bg-lavender text-ink/25 line-through' : 'border-bordergray bg-white text-ink hover:border-burgundy/40'}`}>
+                    <button key={s.size} disabled={out} onClick={() => { setSelSize(s.size); setErr(''); setSizeMissing(false); }}
+                      className={`tap h-12 rounded-xl text-base font-medium border transition-all ${sel ? 'border-burgundy bg-burgundy text-white' : out ? 'border-bordergray bg-lavender text-ink/25 line-through' : 'border-bordergray bg-white text-ink hover:border-burgundy/40'}`}>
                       {s.size}
                     </button>
                   );
                 })}
               </div>
+              {sizeMissing && !selSize && <p role="alert" className="mt-2 text-sm font-medium text-rose">اختر المقاس أولًا</p>}
+            </div>
+          )}
+
+          {totalStock > 0 && (
+            <div ref={formRef} className="mt-6 scroll-mt-20">
+              <p className="mb-3 flex items-center gap-2 text-sm font-medium"><Banknote size={18} className="text-burgundy shrink-0" /> الدفع عند الاستلام</p>
+              <OrderForm key={product.id} items={item ? [item] : []} productsTotal={final} onNoItems={askSize} onRefused={handleRefused} />
             </div>
           )}
 
           {product.description && (
             <div className="mt-5">
-              <h2 className="text-sm font-medium mb-2">Description</h2>
-              <p className="text-sm text-ink/70 leading-relaxed whitespace-pre-line">{product.description}</p>
+              <h2 className="text-sm font-medium mb-2">وصف المنتج</h2>
+              <p dir="auto" className="text-sm text-ink/70 leading-relaxed whitespace-pre-line">{product.description}</p>
             </div>
           )}
 
-          <WhatsAppButton message={`Bonjour, je suis intéressée par « ${product.name} » : ${window.location.href}`} />
+          <WhatsAppButton message={`السلام عليكم، أريد معلومات عن « ${product.name} »: ${window.location.href}`} />
         </div>
       </main>
 
-      <div className="fixed bottom-0 inset-x-0 z-40 bg-white/90 backdrop-blur-xl border-t border-bordergray/70 pb-[env(safe-area-inset-bottom)]">
-        {err && (
-          <p role="alert" className="text-sm text-rose text-center pt-2 px-5">{err}</p>
-        )}
-        <div className="max-w-md md:max-w-5xl mx-auto px-5 py-3 flex items-center gap-3">
-          <div className="flex-1">
-            <p className="text-[10px] text-ink/50 tracking-wide">Prix</p>
-            <p className="font-semibold text-burgundy">{final.toFixed(0)} DA</p>
-          </div>
-          <button onClick={handleAdd} disabled={totalStock <= 0}
-            className="tap flex-1 h-12 rounded-xl bg-burgundy text-white font-medium flex items-center justify-center gap-2 disabled:opacity-40">
-              {added ? (
-                <span key="ok" className="fade-in flex items-center gap-2"><Check size={18} /> Ajouté</span>
-              ) : (
-                <span key="add" className="flex items-center gap-2"><ShoppingBag size={18} /> {totalStock > 0 ? 'Ajouter au panier' : 'Épuisé'}</span>
-              )}
-          </button>
+      <div dir="rtl" lang="ar" inert={formVisible} className={`fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-xl border-t border-bordergray/70 pb-[env(safe-area-inset-bottom)] transition-transform ${formVisible ? 'translate-y-full' : ''}`}>
+        {err && <p role="alert" className="text-sm text-rose text-center pt-2 px-5">{err}</p>}
+        <div className="max-w-md md:max-w-5xl mx-auto px-5 py-3 flex items-center gap-2">
+          {totalStock > 0 ? (
+            <>
+              <button onClick={handleOrder} className="tap flex-1 h-13 rounded-xl bg-burgundy text-white text-lg font-semibold">
+                اطلب الآن · <bdi dir="ltr">{final.toFixed(0)} DA</bdi>
+              </button>
+              <button onClick={handleAdd} className="tap h-13 px-3.5 rounded-xl border border-burgundy text-burgundy text-sm font-medium flex items-center gap-1.5">
+                {added ? <><Check size={18} /> أضيف</> : <><ShoppingBag size={18} /> أضف للسلة</>}
+              </button>
+            </>
+          ) : <p className="flex-1 h-13 flex items-center justify-center rounded-xl bg-lavender text-ink/70 font-medium">نفد هذا اللون</p>}
         </div>
       </div>
     </div>

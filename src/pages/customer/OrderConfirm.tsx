@@ -17,7 +17,7 @@ export default function OrderConfirm() {
   const [ref] = useState(() => getOrderRefs().find(r => r.id === orderId));
   const [order, setOrder] = useState<TrackedOrder | null>(null);
   const [err, setErr] = useState('');
-  usePageMeta(`Commande n° ${id}`);
+  usePageMeta(`طلب رقم ${id}`);
 
   useEffect(() => {
     if (!ref) return;
@@ -26,25 +26,37 @@ export default function OrderConfirm() {
 
   return (
     <div className="min-h-screen bg-ivory">
-      <TopBar title="Commande" />
-      <main className="max-w-md mx-auto px-5 pb-28 pt-8">
+      <TopBar />
+      <main dir="rtl" lang="ar" className="max-w-md mx-auto px-5 pb-28 pt-8">
         {ref ? (
           <>
             <div className="text-center mb-6">
               <CheckCircle2 size={48} className="mx-auto text-green-600" />
-              <h1 className="font-serif text-2xl mt-3">Merci, votre commande est enregistrée</h1>
-              <p className="text-sm text-ink/70 mt-2">Numéro <strong>{ref.id}</strong>. Nous vous appellerons au {ref.phone} pour la confirmer. Vous payez à la livraison.</p>
+              <h1 className="text-2xl font-semibold mt-3">شكرًا، تم تسجيل طلبك</h1>
+              <p className="text-sm text-ink/70 mt-2">رقم الطلب: <strong><bdi>{ref.id}</bdi></strong></p>
             </div>
+            <ol className="bg-white rounded-2xl p-4 shadow-soft mb-4 space-y-3 text-sm">
+              {[
+                <>نتصل بك على <bdi dir="ltr" className="font-medium">{ref.phone}</bdi> لتأكيد الطلب. أبقِ هاتفك مفتوحًا.</>,
+                <>بعد موافقتك، نرسل الطلب مع شركة التوصيل ZR Express.</>,
+                <>تدفع نقدًا عند الاستلام فقط.</>,
+              ].map((step, i) => (
+                <li key={i} className="flex items-start gap-3">
+                  <span className="w-6 h-6 shrink-0 rounded-full bg-burgundy text-white text-xs font-semibold flex items-center justify-center">{i + 1}</span>
+                  <span className="pt-0.5">{step}</span>
+                </li>
+              ))}
+            </ol>
             {order ? <OrderCard order={order} /> : err
-              ? <p className="text-sm text-ink/60 text-center">Votre commande est bien reçue, mais son détail ne s’affiche pas pour le moment.</p>
+              ? <p className="text-sm text-ink/60 text-center">وصلنا طلبك، لكن تفاصيله لا تظهر الآن.</p>
               : <OrderListSkeleton count={1} />}
-            <WhatsAppButton message={`Bonjour, à propos de ma commande n° ${ref.id}`} />
-            <Link to="/shop" className="tap mt-3 h-12 rounded-xl bg-burgundy text-white font-medium flex items-center justify-center">Continuer mes achats</Link>
+            <WhatsAppButton message={`السلام عليكم، بخصوص طلبي رقم ${ref.id}`} />
+            <Link to="/shop" className="tap mt-3 h-12 rounded-xl bg-burgundy text-white font-medium flex items-center justify-center">متابعة التسوق</Link>
           </>
         ) : (
           <div className="text-center py-16">
-            <p className="text-sm text-ink/70">Pour voir cette commande, indiquez votre numéro de téléphone.</p>
-            <Link to={`/orders?id=${orderId || ''}`} className="tap inline-block mt-5 bg-burgundy text-white text-sm px-6 py-3 rounded-xl">Suivre ma commande</Link>
+            <p className="text-sm text-ink/70">لرؤية هذا الطلب، أدخل رقم هاتفك.</p>
+            <Link to={`/orders?id=${orderId || ''}`} className="tap inline-block mt-5 bg-burgundy text-white text-sm px-6 py-3 rounded-xl">تتبّع طلبي</Link>
           </div>
         )}
       </main>

@@ -6,6 +6,7 @@ import OrderCard from '../../components/customer/OrderCard';
 import { OrderListSkeleton } from '../../components/customer/Skeleton';
 import { OrdersAPI } from '../../lib/api';
 import { getOrderRefs, saveOrderRef } from '../../lib/orders';
+import { orderError } from '../../lib/orderError';
 import { normalizePhone } from '../../lib/phone';
 import { usePageMeta } from '../../lib/usePageMeta';
 import type { TrackedOrder } from '../../lib/types';
@@ -22,7 +23,7 @@ export default function Orders() {
   const [phone, setPhone] = useState('');
   const [searching, setSearching] = useState(false);
   const [err, setErr] = useState('');
-  usePageMeta('Mes commandes');
+  usePageMeta('طلباتي');
 
   useEffect(() => {
     if (!refs.length) return;
@@ -37,40 +38,40 @@ export default function Orders() {
     e.preventDefault();
     setErr('');
     const tel = normalizePhone(phone);
-    if (!Number(id) || !tel) { setErr('Indiquez le numéro de commande et le téléphone utilisé.'); return; }
+    if (!Number(id) || !tel) { setErr('أدخل رقم الطلب ورقم الهاتف المستعمل.'); return; }
     setSearching(true);
     try {
       const found = await OrdersAPI.trackOrder(Number(id), tel);
       saveOrderRef({ id: found.id, phone: tel });
       setOrders(list => [found, ...list.filter(o => o.id !== found.id)]);
       setId(''); setPhone('');
-    } catch (e) { setErr((e as Error).message); }
+    } catch (e) { setErr(orderError(e)); }
     setSearching(false);
   };
 
   return (
     <div className="min-h-screen bg-ivory">
-      <TopBar title="Commandes" />
-      <main className="max-w-md mx-auto px-5 pb-28 pt-4">
-        <h1 className="font-serif text-2xl mb-5">Mes commandes</h1>
+      <TopBar />
+      <main dir="rtl" lang="ar" className="max-w-md mx-auto px-5 pb-28 pt-4">
+        <h1 className="text-2xl font-semibold mb-5">طلباتي</h1>
         {loading ? <OrderListSkeleton count={2} /> : (
           <div className="space-y-3">
             {orders.map(o => <OrderCard key={o.id} order={o} />)}
-            {failed > 0 && <p className="text-xs text-rose">{failed} commande(s) n’ont pas pu être chargées. Réessayez plus tard.</p>}
+            {failed > 0 && <p className="text-xs text-rose">تعذّر تحميل بعض الطلبات ({failed}). حاول لاحقًا.</p>}
           </div>
         )}
         <form onSubmit={search} className="mt-6 bg-white rounded-2xl p-4 shadow-soft space-y-3">
-          <h2 className="text-base">Suivre une commande</h2>
+          <h2 className="text-base">تتبّع طلب</h2>
           <div>
-            <label htmlFor="track-id" className="text-xs text-ink/70 mb-1.5 block">Numéro de commande</label>
+            <label htmlFor="track-id" className="text-xs text-ink/70 mb-1.5 block">رقم الطلب</label>
             <input id="track-id" inputMode="numeric" value={id} onChange={e => setId(e.target.value.replace(/\D/g, ''))} className={input} />
           </div>
           <div>
-            <label htmlFor="track-phone" className="text-xs text-ink/70 mb-1.5 block">Téléphone</label>
-            <input id="track-phone" type="tel" autoComplete="tel" value={phone} onChange={e => setPhone(e.target.value)} placeholder="0550 12 34 56" className={input} />
+            <label htmlFor="track-phone" className="text-xs text-ink/70 mb-1.5 block">رقم الهاتف</label>
+            <input id="track-phone" type="tel" autoComplete="tel" value={phone} onChange={e => setPhone(e.target.value)} dir="ltr" placeholder="0550 12 34 56" className={`${input} text-right`} />
           </div>
           {err && <p role="alert" className="text-sm text-rose">{err}</p>}
-          <button disabled={searching} className="tap w-full h-12 rounded-xl bg-burgundy text-white font-medium disabled:opacity-50">{searching ? 'Recherche…' : 'Voir ma commande'}</button>
+          <button disabled={searching} className="tap w-full h-12 rounded-xl bg-burgundy text-white font-medium disabled:opacity-50">{searching ? 'جارٍ البحث…' : 'عرض طلبي'}</button>
         </form>
       </main>
       <BottomNav />

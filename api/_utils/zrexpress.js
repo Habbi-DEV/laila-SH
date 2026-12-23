@@ -4,6 +4,8 @@ import { normalizePhone } from './phone.js';
 
 // Documentation : https://docs.zrexpress.app
 const BASE = 'https://api.zrexpress.app/api/v1';
+// Adresse non donnée à la commande : à demander lors de l'appel. Jamais imprimé sur le colis.
+export const TO_CONFIRM = ' (adresse à confirmer)';
 const MAX_AMOUNT = 150000; // plafond ZR par colis, livraison comprise
 const READY = 'pret_a_expedier'; // sans cet état, le colis reste une simple « commande reçue »
 const HOUR = 60 * 60 * 1000;
@@ -194,7 +196,7 @@ export async function createZrParcel(order, shipping, { siteNames = [], hubId = 
     try {
       parcel = await call('POST', '/parcels', {
         customer: { customerId: randomUUID(), name: String(order.customer_name).slice(0, 100), phone: { number1: `+213${phone.slice(1)}` } },
-        deliveryAddress: { ...address, street: order.address || order.city },
+        deliveryAddress: { ...address, street: order.address?.replace(TO_CONFIRM, '') || order.city },
         orderedProducts: items.map(it => ({ productName: label(it), unitPrice: Number(it.price), quantity: Number(it.qty), stockType: 'none' })),
         deliveryType: hub ? 'pickup-point' : 'home',
         description: (items.map(it => `${it.qty}x ${label(it)}`).join(', ') || `Commande ${order.id}`).slice(0, 250),
