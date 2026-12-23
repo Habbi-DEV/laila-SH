@@ -15,6 +15,8 @@ interface Stats {
   lowStock: { id: number; name: string; stock: number; image: string | null }[];
 }
 
+const STATUS_LABEL: Record<string, string> = { pending: 'En attente', confirmed: 'Confirmée', shipped: 'Expédiée', delivered: 'Livrée', cancelled: 'Annulée', returned: 'Retournée', merged: 'Fusionnée' };
+
 export default function AdminDashboard() {
   const [stats, setStats] = useState<Stats | null>(null);
   const [loading, setLoading] = useState(true);
@@ -57,7 +59,7 @@ export default function AdminDashboard() {
   if (!stats) return null;
 
   const kpis = [
-    { icon: Banknote, label: "Chiffre d'affaires", value: `${stats.revenue.toFixed(0)} DA`, chip: 'bg-gold/20 text-gold' },
+    { icon: Banknote, label: 'Encaissé (commandes livrées)', value: `${stats.revenue.toFixed(0)} DA`, chip: 'bg-gold/20 text-gold' },
     { icon: Hourglass, label: 'Commandes en attente', value: String(stats.pending), chip: 'bg-amber-100 text-amber-700' },
     { icon: ShoppingBag, label: 'Total commandes', value: String(stats.orders), chip: 'bg-burgundy/10 text-burgundy' },
     { icon: AlertTriangle, label: 'Alertes stock', value: String(stats.lowStock.length), chip: 'bg-rose/15 text-rose' },
@@ -93,7 +95,7 @@ export default function AdminDashboard() {
           <div className="flex items-center justify-between">
             <div>
               <h2 className="font-serif text-xl font-semibold">Ventes — 7 derniers jours</h2>
-              <p className="mt-0.5 text-[12px] text-ink/40">Montant encaissé par jour</p>
+              <p className="mt-0.5 text-[12px] text-ink/40">Montant des commandes par jour</p>
             </div>
             <span className="rounded-full bg-green-100 px-3 py-1 text-[11px] font-bold text-green-700">
               +{stats.weeklySales.reduce((s, d) => s + d.amount, 0).toFixed(0)} DA
@@ -170,7 +172,7 @@ export default function AdminDashboard() {
                   </div>
                   <div className="text-right">
                     <p className="text-[12.5px] font-extrabold">{Number(o.total).toFixed(0)} DA</p>
-                    <span className={`mt-0.5 inline-block rounded-full px-2 py-0.5 text-[9.5px] font-bold ${o.status === 'pending' ? 'bg-gold/20 text-gold' : o.status === 'delivered' ? 'bg-green-100 text-green-700' : o.status === 'returned' ? 'bg-rose/15 text-rose' : 'bg-burgundy/10 text-burgundy'}`}>{o.status}</span>
+                    <span className={`mt-0.5 inline-block rounded-full px-2 py-0.5 text-[9.5px] font-bold ${o.status === 'pending' ? 'bg-gold/20 text-gold' : o.status === 'delivered' ? 'bg-green-100 text-green-700' : o.status === 'returned' ? 'bg-rose/15 text-rose' : 'bg-burgundy/10 text-burgundy'}`}>{STATUS_LABEL[o.status] || o.status}</span>
                   </div>
                 </div>
               ))}

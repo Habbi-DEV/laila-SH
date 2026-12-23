@@ -51,6 +51,7 @@ export interface CartItem {
   qty: number;
   price: number;
   image: string;
+  maxQty?: number; // stock connu au moment de l'ajout
 }
 
 export interface Wilaya {
@@ -102,7 +103,21 @@ export interface Order {
   shipping?: OrderShipping | null;
   is_blacklisted?: boolean;
   tracking_number?: string | null;
+  tracking_is_fake?: boolean;
   shipping_voucher_url?: string | null;
+}
+
+// Réponse du suivi public : aucune donnée personnelle
+export interface TrackedOrder {
+  id: number;
+  status: string;
+  created_at: string;
+  total: number;
+  city: string;
+  items: Pick<CartItem, 'name' | 'colorName' | 'size' | 'qty' | 'price' | 'image'>[];
+  delivery_type: 'home' | 'desk' | null;
+  shipping_price: number;
+  tracking_number: string | null;
 }
 
 export const SHOE_SIZES = ['36', '37', '38', '39', '40', '41'];

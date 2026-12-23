@@ -1,0 +1,8 @@
+User-agent: *
+Disallow: /admin
+Disallow: /cart
+Disallow: /checkout
+Disallow: /order
+Disallow: /api/
+
+Sitemap: https://laila-sh-v86w.vercel.app/sitemap.xml

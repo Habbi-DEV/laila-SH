@@ -1,5 +1,12 @@
 import supabase from './_utils/db-client.js';
 import { verifyAdmin } from './_utils/verify-admin.js';
+import { HttpError, sendError } from './_utils/http.js';
+
+function assertValidPrice(price, discount) {
+  if (!(Number(price) > 0)) throw new HttpError(400, 'Prix invalide');
+  const d = Number(discount || 0);
+  if (!(d >= 0 && d < 100)) throw new HttpError(400, 'La remise doit être comprise entre 0 et 99 %');
+}
 
 // --- دوال مساعدة (من ملف products القديم) ---
 function withCategoryName(products, categories) {
@@ -50,11 +57,12 @@ export default async function handler(req, res) {
     // 1. طلبات الجلب (GET)
     // ==========================================
     if (req.method === 'GET') {
-      
+      // Les brouillons ne sont visibles que par l'administrateur.
+      const isAdmin = req.headers.authorization ? !!(await verifyAdmin(req)) : false;
+
       // --- الجرد (Inventory) [يتطلب صلاحيات مدير] ---
       if (type === 'inventory') {
-        const admin = await verifyAdmin(req);
-        if (!admin) return res.status(403).json({ error: 'Accès administrateur requis' });
+        if (!isAdmin) return res.status(403).json({ error: 'Accès administrateur requis' });
 
         const { data: categories } = await supabase.from('categories').select('*');
         const catMap = new Map((categories || []).map(c => [c.id, c.name]));
@@ -96,6 +104,10 @@ export default async function handler(req, res) {
       // --- المتغيرات (Variants) ---
       if (type === 'variant') {
         const pid = req.query.product_id;
+        if (!isAdmin) {
+          const { data: p } = await supabase.from('products').select('status').eq('id', Number(pid)).maybeSingle();
+          if (p?.status !== 'active') throw new HttpError(404, 'Produit introuvable');
+        }
         const { data, error } = await supabase.from('product_variants').select('*').eq('product_id', Number(pid)).order('is_default', { ascending: false });
         if (error) throw error;
         return res.status(200).json(data);
@@ -113,10 +125,11 @@ export default async function handler(req, res) {
         if (cerr) throw cerr;
 
         let q = supabase.from('products').select('*');
-        if (id) q = q.eq('id', id);
+        if (!isAdmin) q = q.eq('status', 'active');
+        if (id) q = q.eq('id', Number(id) || 0);
         else if (cat) {
           const cid = (categories.find(c => c.slug === cat) || {}).id;
-          if (cid) q = q.eq('category_id', cid);
+          q = q.eq('category_id', cid || 0); // catégorie inconnue : aucun produit
         }
         if (featured === 'true' && !id) q = q.eq('featured', true);
         
@@ -126,6 +139,7 @@ export default async function handler(req, res) {
         const out = withCategoryName(products, categories);
 
         if (id) {
+          if (!out.length) throw new HttpError(404, 'Produit introuvable');
           const { data: variants, error: verr } = await supabase.from('product_variants').select('*').eq('product_id', Number(id)).order('is_default', { ascending: false });
           if (verr) throw verr;
           return res.status(200).json({ product: out[0], variants });
@@ -134,7 +148,8 @@ export default async function handler(req, res) {
         const pids = out.map(p => p.id);
         let variants = [];
         if (pids.length) {
-          const { data: vdata } = await supabase.from('product_variants').select('*').in('product_id', pids);
+          const { data: vdata, error: vlerr } = await supabase.from('product_variants').select('*').in('product_id', pids);
+          if (vlerr) throw vlerr;
           variants = vdata || [];
         }
         return res.status(200).json(attachVariantsSummary(out, variants));
@@ -165,6 +180,7 @@ export default async function handler(req, res) {
       
       if (type === 'product') {
         const { name, description, category_id, price, discount, status, featured } = req.body;
+        assertValidPrice(price, discount);
         const { data, error } = await supabase.from('products').insert({
           name, description, category_id, price, discount: discount || 0, status: status || 'draft', featured: !!featured,
         }).select().single();
@@ -177,7 +193,8 @@ export default async function handler(req, res) {
     if (req.method === 'PUT') {
       if (type === 'inventory') {
         const { variant_id, size, stock } = req.body;
-        if (!variant_id || !size) return res.status(400).json({ error: 'variant_id et size requis' });
+        if (!variant_id || !size) throw new HttpError(400, 'variant_id et size requis');
+        if (!Number.isInteger(Number(stock)) || Number(stock) < 0) throw new HttpError(400, 'Stock invalide');
 
         const { data: variant, error: verr } = await supabase.from('product_variants').select('id,sizes,color_name,product_id').eq('id', Number(variant_id)).single();
         if (verr) throw verr;
@@ -201,17 +218,34 @@ export default async function handler(req, res) {
 
       if (type === 'variant') {
         const { product_id, variants } = req.body;
-        await supabase.from('product_variants').delete().eq('product_id', product_id);
-        if (variants && variants.length) {
-          const { data, error } = await supabase.from('product_variants').insert(variants).select();
+        const pid = Number(product_id);
+        if (!pid || !Array.isArray(variants) || !variants.length) throw new HttpError(400, 'Ajoutez au moins une couleur');
+
+        // Les couleurs existantes gardent leur id (paniers et commandes y font référence).
+        // La suppression vient en dernier : un échec ne fait jamais perdre les couleurs.
+        const { data: existing, error: eerr } = await supabase.from('product_variants').select('id').eq('product_id', pid);
+        if (eerr) throw eerr;
+        const known = new Set(existing.map(v => v.id));
+        const kept = [];
+        for (const { id, ...row } of variants) {
+          const values = { ...row, product_id: pid };
+          const { data, error } = known.has(Number(id))
+            ? await supabase.from('product_variants').update(values).eq('id', Number(id)).select().single()
+            : await supabase.from('product_variants').insert(values).select().single();
           if (error) throw error;
-          return res.status(200).json(data);
+          kept.push(data);
         }
-        return res.status(200).json([]);
+        const removed = [...known].filter(vid => !kept.some(v => v.id === vid));
+        if (removed.length) {
+          const { error } = await supabase.from('product_variants').delete().in('id', removed);
+          if (error) throw error;
+        }
+        return res.status(200).json(kept);
       }
 
       if (type === 'product') {
         const { id, name, description, category_id, price, discount, status, featured } = req.body;
+        assertValidPrice(price, discount);
         const { data, error } = await supabase.from('products').update({
           name, description, category_id, price, discount, status, featured,
         }).eq('id', id).select().single();
@@ -240,7 +274,6 @@ export default async function handler(req, res) {
 
     res.status(405).json({ error: 'Method not allowed' });
   } catch (err) {
-    console.error(`Catalog API Error (${type}):`, err);
-    res.status(500).json({ error: err.message });
+    return sendError(res, err, `products:${type}`);
   }
 }

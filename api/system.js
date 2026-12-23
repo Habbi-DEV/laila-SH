@@ -1,5 +1,21 @@
 import supabase from './_utils/db-client.js';
 import { verifyAdmin } from './_utils/verify-admin.js';
+import { sendError } from './_utils/http.js';
+
+const TZ = 'Africa/Algiers';
+const dayKey = d => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(d);
+
+// Supabase limite chaque réponse à 1000 lignes : on lit page par page.
+async function fetchAll(build) {
+  const rows = [];
+  const PAGE = 1000;
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await build().range(from, from + PAGE - 1);
+    if (error) throw error;
+    rows.push(...data);
+    if (data.length < PAGE) return rows;
+  }
+}
 
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -17,6 +33,8 @@ export default async function handler(req, res) {
       const [
         { count: products },
         { count: orders },
+        { count: pendingCount },
+        deliveredRows,
         { data: orderRows },
         { count: deliveredCount },
         { count: shippedCount },
@@ -25,7 +43,9 @@ export default async function handler(req, res) {
         { data: variants },
       ] = await Promise.all([
         supabase.from('products').select('*', { count: 'exact', head: true }),
-        supabase.from('orders').select('*', { count: 'exact', head: true }),
+        supabase.from('orders').select('*', { count: 'exact', head: true }).neq('status', 'merged'),
+        supabase.from('orders').select('*', { count: 'exact', head: true }).eq('status', 'pending'),
+        fetchAll(() => supabase.from('orders').select('id,total').eq('status', 'delivered').order('id', { ascending: true })),
         supabase.from('orders').select('id,customer_name,total,status,created_at').order('created_at', { ascending: false }).limit(50),
         supabase.from('orders').select('*', { count: 'exact', head: true }).eq('status', 'delivered'),
         supabase.from('orders').select('*', { count: 'exact', head: true }).in('status', ['shipped', 'delivered', 'returned']),
@@ -37,26 +57,22 @@ export default async function handler(req, res) {
         supabase.from('product_variants').select('id,product_id,color_name,images,sizes'),
       ]);
 
-      const revenue = (orderRows || []).reduce((s, o) => s + Number(o.total || 0), 0);
-      const pending = (orderRows || []).filter(o => o.status === 'pending').length;
+      // Encaissé = commandes livrées uniquement (paiement à la livraison).
+      const revenue = deliveredRows.reduce((s, o) => s + Number(o.total || 0), 0);
+      const pending = pendingCount || 0;
       const delivered = deliveredCount || 0;
       const shipped = shippedCount || 0;
       const returned = returnedCount || 0;
       const deliveryRate = shipped > 0 ? Math.round((delivered / shipped) * 100) : 0;
 
-      // --- Ventes des 7 derniers jours (hors commandes retournées) ---
-      const validRecent = (recentAllOrders || []).filter(o => o.status !== 'returned');
+      // --- Ventes des 7 derniers jours (hors annulées, retournées et fusionnées) ---
+      const validRecent = (recentAllOrders || []).filter(o => !['returned', 'cancelled', 'merged'].includes(o.status));
       const days = Array.from({ length: 7 }, (_, i) => {
-        const d = new Date();
-        d.setHours(0, 0, 0, 0);
-        d.setDate(d.getDate() - (6 - i));
-        const next = d.getTime() + 86_400_000;
-        const dayOrders = validRecent.filter(o => {
-          const t = new Date(o.created_at).getTime();
-          return t >= d.getTime() && t < next;
-        });
+        const d = new Date(Date.now() - (6 - i) * 86_400_000);
+        const key = dayKey(d);
+        const dayOrders = validRecent.filter(o => dayKey(new Date(o.created_at)) === key);
         return {
-          label: d.toLocaleDateString('fr-FR', { weekday: 'short' }).replace('.', ''),
+          label: d.toLocaleDateString('fr-FR', { weekday: 'short', timeZone: TZ }).replace('.', ''),
           amount: dayOrders.reduce((s, o) => s + Number(o.total || 0), 0),
           count: dayOrders.length,
         };
@@ -108,7 +124,6 @@ export default async function handler(req, res) {
 
     res.status(405).json({ error: 'الطريقة المستخدمة في الطلب غير مدعومة للنظام' });
   } catch (err) {
-    console.error(`حدث خطأ في النظام (${type}):`, err);
-    res.status(500).json({ error: err.message });
+    return sendError(res, err, `system:${type}`);
   }
 }

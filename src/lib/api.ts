@@ -1,4 +1,3 @@
-import supabase from './supabase';
 // استيراد الواجهات من ملف types[cite: 7]
 import type { 
   Category, 
@@ -8,29 +7,48 @@ import type {
   Order, 
   Wilaya,
   Commune,
-  CartItem 
+  CartItem,
+  TrackedOrder
 } from './types'; 
 
 // ==========================================
 // 1. الأساسيات (Core Fetch Wrappers)
 // ==========================================
 
+export class ApiError extends Error {
+  status: number;
+  data: { code?: string; prices?: Record<string, number> };
+  constructor(status: number, message: string, data: ApiError['data'] = {}) {
+    super(message);
+    this.status = status;
+    this.data = data;
+  }
+}
+
 export async function api<T = any>(path: string, opts?: RequestInit): Promise<T> {
   const headers: Record<string, string> = {};
   if (opts?.headers) Object.assign(headers, opts.headers as Record<string, string>);
 
-  try {
-    const { data: { session } } = await supabase.auth.getSession();
-    if (session?.access_token) headers['Authorization'] = `Bearer ${session.access_token}`;
-  } catch {}
+  // Seule l'administration a besoin d'une session (et de charger Supabase).
+  if (window.location.pathname.startsWith('/admin')) {
+    try {
+      const { default: supabase } = await import('./supabase');
+      const { data: { session } } = await supabase.auth.getSession();
+      if (session?.access_token) headers['Authorization'] = `Bearer ${session.access_token}`;
+    } catch { /* sans session, l'API répondra 403 */ }
+  }
 
   if (opts?.body && !headers['Content-Type']) headers['Content-Type'] = 'application/json';
 
-  const res = await fetch(path, { ...opts, headers });
+  let res: Response;
+  try {
+    res = await fetch(path, { ...opts, headers });
+  } catch {
+    throw new ApiError(0, 'Connexion impossible. Vérifiez votre réseau puis réessayez.');
+  }
   if (!res.ok) {
-    let msg = `Request failed (${res.status})`;
-    try { const j = await res.json(); if (j?.error) msg = j.error; } catch {}
-    throw new Error(msg);
+    const data = await res.json().catch(() => ({}));
+    throw new ApiError(res.status, data?.error || `Une erreur est survenue (${res.status}). Veuillez réessayer.`, data);
   }
   return res.json();
 }
@@ -97,7 +115,7 @@ export const ProductsAPI = {
   createVariants: (variants: Omit<ProductVariant, 'id'>[]) => 
     api<ProductVariant[]>('/api/products?type=variant', { method: 'POST', ...jbody(variants) }),
   
-  updateVariants: (productId: string | number, variants: Omit<ProductVariant, 'id'>[]) => 
+  updateVariants: (productId: string | number, variants: (Omit<ProductVariant, 'id'> & { id?: number })[]) => 
     api<ProductVariant[]>('/api/products?type=variant', { method: 'PUT', ...jbody({ product_id: productId, variants }) }),
   
   deleteVariant: (variantId: string | number) => 
@@ -136,7 +154,11 @@ export const OrdersAPI = {
     wilaya_name: string;
     delivery_type: 'home' | 'desk';
     payment_method?: string;
-  }) => api<Order>('/api/orders?type=order', { method: 'POST', ...jbody(data) }), //[cite: 7]
+  }) => api<{ id: number; phone: string; total: number }>('/api/orders?type=order', { method: 'POST', ...jbody(data) }),
+
+  // Suivi client : numéro de commande + téléphone
+  trackOrder: (id: number, phone: string) =>
+    api<TrackedOrder>('/api/orders?type=track', { method: 'POST', ...jbody({ id, phone }) }),
 
   updateOrderStatus: (id: string | number, status: string) => 
     api<Order>('/api/orders?type=order', { method: 'PUT', ...jbody({ id, status }) }), //[cite: 7]
@@ -147,7 +169,7 @@ export const OrdersAPI = {
   
   // الشحن وإنشاء طرد ياليدين (Yalidine Shipping)
   createShippingParcel: (order_id: string | number) => 
-    api<{ tracking_number: string; voucher_url: string; mock: boolean; status_updated: boolean }>('/api/orders?type=shipping', { method: 'POST', ...jbody({ order_id }) })
+    api<{ tracking_number: string; voucher_url: string | null }>('/api/orders?type=shipping', { method: 'POST', ...jbody({ order_id }) })
 };
 
 // ==========================================

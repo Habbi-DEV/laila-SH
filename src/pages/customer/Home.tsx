@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ChevronRight, Heart, Sparkles, Menu, X, ShoppingBag, Receipt } from 'lucide-react';
+import { usePageMeta } from '../../lib/usePageMeta';
 import BottomNav from '../../components/customer/BottomNav';
 import ProductCard from '../../components/customer/ProductCard';
 import { ProductGridSkeleton } from '../../components/customer/Skeleton';
@@ -10,6 +11,7 @@ import { cartCount } from '../../lib/cart';
 import type { Product, Category } from '../../lib/types';
 
 export default function Home() {
+  usePageMeta();
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
@@ -33,28 +35,29 @@ export default function Home() {
   const active = products.filter(p => p.status === 'active');
   const featured = active.filter(p => p.featured).slice(0, 4);
   const selection = featured.length ? featured : active.slice(0, 4);
-  const coupsDeCoeur = active.slice(0, 6);
+  const coupsDeCoeur = active.filter(p => !selection.includes(p)).slice(0, 8);
 
   return (
     <div className="min-h-screen bg-ivory pb-24">
 
       {/* Hero Banner */}
-      <section className="relative h-[420px] shadow-[0_12px_40px_-8px_rgba(0,0,0,0.18)]">
+      <section className="relative h-[420px] md:h-[600px] shadow-[0_12px_40px_-8px_rgba(0,0,0,0.18)]">
         <div className="absolute inset-0 overflow-hidden rounded-t-3xl">
-          <img src="/images/hero-campaign.jpg" alt="Laila Shoes" className="absolute inset-0 w-full h-full object-cover" />
+          <img src="/images/hero-campaign.jpg" alt="Laila Shoes" className="absolute inset-0 w-full h-full object-cover object-top" fetchPriority="high" />
           <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/30 to-transparent" />
         </div>
 
         {/* Dropdown menu bar - above hero image only */}
-        <div className="relative z-20 max-w-md mx-auto px-5 h-14 flex items-center justify-between">
+        <div className="relative z-20 max-w-md md:max-w-6xl mx-auto px-5 h-14 flex items-center justify-between">
           <button
             onClick={() => setMenuOpen(o => !o)}
             className="tap p-2 -ml-2 text-white"
             aria-label="Menu"
+            aria-expanded={menuOpen}
           >
             {menuOpen ? <X size={22} /> : <Menu size={22} />}
           </button>
-          <Link to="/cart" className="tap relative p-2 text-white">
+          <Link to="/cart" aria-label={`Panier, ${count} article(s)`} className="tap relative p-2 text-white">
             <ShoppingBag size={20} />
             {count > 0 && (
               <span className="absolute top-0.5 right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-burgundy text-white text-[10px] font-semibold flex items-center justify-center">{count}</span>
@@ -69,7 +72,7 @@ export default function Home() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -10 }}
               transition={{ duration: 0.2 }}
-              className="absolute top-14 inset-x-0 z-30 mx-4 rounded-2xl bg-white/95 backdrop-blur-xl shadow-[0_8px_32px_-8px_rgba(0,0,0,0.2)] overflow-hidden"
+              className="absolute top-14 inset-x-0 z-30 mx-4 md:max-w-xs rounded-2xl bg-white/95 backdrop-blur-xl shadow-[0_8px_32px_-8px_rgba(0,0,0,0.2)] overflow-hidden"
             >
               <Link to="/" onClick={() => setMenuOpen(false)} className="flex items-center gap-3 px-5 py-3 text-ink border-b border-bordergray/60">
                 <Sparkles size={18} className="text-gold" /> Accueil
@@ -87,31 +90,26 @@ export default function Home() {
           )}
         </AnimatePresence>
 
-        <div className="absolute left-6 top-[42%] z-10 text-left max-w-[190px]">
+        <div className="absolute left-6 md:left-[max(1.25rem,calc(50%-35rem))] top-[42%] md:top-[70%] z-10 text-left max-w-[190px]">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.8 }}
           >
-            <p className="text-gold text-xs tracking-[0.3em] uppercase mb-2"></p>
-            <h1 className="font-serif text-4xl text-white mb-4 leading-tight"></h1>
-            <p className="text-white/80 text-sm mb-6"></p>
-            <Link to="/shop">
-              <motion.button
-                whileTap={{ scale: 0.95 }}
-                className="tap bg-white/85 backdrop-blur-md text-ink border border-gold/50 px-7 py-3 rounded-full text-sm font-semibold tracking-wide shadow-xl hover:bg-white transition-colors"
+            <h1 className="sr-only">Laila Shoes — chaussures et sacs pour femme</h1>
+            <Link to="/shop"
+                className="tap inline-block bg-white/85 backdrop-blur-md text-ink border border-gold/50 px-7 py-3 rounded-full text-sm font-semibold tracking-wide shadow-xl hover:bg-white transition-colors"
               >
                 Découvrir
-              </motion.button>
             </Link>
           </motion.div>
         </div>
       </section>
 
-      <main className="max-w-md mx-auto px-4">
+      <main className="max-w-md md:max-w-6xl mx-auto px-4">
         {/* Category Cards */}
         <section className="-mt-8 relative z-10">
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-3 md:gap-6 md:max-w-2xl md:mx-auto">
             {categories.map((c, i) => (
               <motion.div
                 key={c.id}
@@ -143,14 +141,14 @@ export default function Home() {
                 Tout voir <ChevronRight size={14} />
               </Link>
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-5">
               {selection.map((p, i) => <ProductCard key={p.id} product={p} index={i} />)}
             </div>
           </section>
         )}
 
         {/* Coups de cœur */}
-        <section className="mt-10">
+        {(loading || err || coupsDeCoeur.length > 0 || !active.length) && <section className="mt-10">
           <div className="flex items-center gap-2 mb-4">
             <Heart className="text-burgundy" size={18} fill="currentColor" />
             <h2 className="font-serif text-xl text-ink">Coups de cœur</h2>
@@ -160,11 +158,11 @@ export default function Home() {
           ) : coupsDeCoeur.length === 0 ? (
             <p className="text-sm text-ink/40 text-center py-12">Aucun produit pour le moment</p>
           ) : (
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-5">
               {coupsDeCoeur.map((p, i) => <ProductCard key={p.id} product={p} index={i} />)}
             </div>
           )}
-        </section>
+        </section>}
 
         {/* Brand strip */}
         <section className="mt-12 mb-2">

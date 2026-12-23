@@ -1,5 +1,8 @@
 import supabase from './_utils/db-client.js';
 import { verifyAdmin } from './_utils/verify-admin.js';
+import { HttpError, sendError } from './_utils/http.js';
+
+const ALLOWED = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -16,12 +19,15 @@ export default async function handler(req, res) {
       if (!fileBase64) return res.status(400).json({ error: 'بيانات الملف المرفوع غير مكتملة' });
       
       const buffer = Buffer.from(fileBase64, 'base64');
-      const safeName = fileName.replace(/[^a-zA-Z0-9._-]/g, '_');
-      const path = `${Date.now()}_${safeName}`;
+      const ext = ALLOWED[contentType];
+      if (!ext) throw new HttpError(400, 'Format non accepté : utilisez JPG, PNG ou WebP');
+      const base = String(fileName || 'image').replace(/\.[^.]*$/, '').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 60);
+      const path = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}_${base}.${ext}`;
       
       const { data, error } = await supabase.storage.from('product-images').upload(path, buffer, {
-        contentType: contentType || 'image/jpeg',
-        upsert: true
+        contentType,
+        cacheControl: '31536000',
+        upsert: false
       });
       
       if (error) throw error;
@@ -32,7 +38,6 @@ export default async function handler(req, res) {
     
     res.status(405).json({ error: 'الطريقة المطلوبة للطلب غير مدعومة' });
   } catch (err) {
-    console.error('حدث خطأ أثناء معالجة رفع الملف:', err);
-    res.status(500).json({ error: err.message });
+    return sendError(res, err, 'upload');
   }
 }

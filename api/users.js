@@ -1,5 +1,6 @@
 import supabase from './_utils/db-client.js';
 import { verifyAdmin } from './_utils/verify-admin.js';
+import { sendError } from './_utils/http.js';
 
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -15,7 +16,7 @@ export default async function handler(req, res) {
     // مسار التحقق السريع من صلاحيات جلسة المدير (Verify Session Endpoint)
     if (type === 'verify') {
       if (!admin) return res.status(401).json({ error: 'الجلسة منتهية أو غير صالحة' });
-      return res.status(200).json({ success: true, user: admin });
+      return res.status(200).json({ success: true, user: { id: admin.id, email: admin.email } });
     }
 
     // جميع العمليات الأخرى للعملاء تطلب صلاحية مدير بشكل صارم
@@ -69,7 +70,6 @@ export default async function handler(req, res) {
 
     res.status(405).json({ error: 'الطريقة المستخدمة للطلب غير مسموحة' });
   } catch (err) {
-    console.error(`حدث خطأ في واجهة المستخدمين (${type}):`, err);
-    res.status(500).json({ error: err.message });
+    return sendError(res, err, `users:${type}`);
   }
 }

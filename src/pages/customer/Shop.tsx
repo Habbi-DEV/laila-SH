@@ -1,12 +1,14 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { SlidersHorizontal, X } from 'lucide-react';
+import { Search, SlidersHorizontal, X } from 'lucide-react';
 import TopBar from '../../components/customer/TopBar';
 import BottomNav from '../../components/customer/BottomNav';
 import ProductCard from '../../components/customer/ProductCard';
 import { ProductGridSkeleton } from '../../components/customer/Skeleton';
 import { ProductsAPI } from '../../lib/api';
+import { effectivePrice } from '../../lib/cart';
+import { usePageMeta } from '../../lib/usePageMeta';
 import type { Product } from '../../lib/types';
 
 interface ShopProduct extends Product {
@@ -20,66 +22,47 @@ interface ShopProduct extends Product {
 // renvoie tous les produits. Slugs réels actuels : 'souliers-sandales', 'sacs'.
 const CAT_TABS = [
   { key: 'all', label: 'Tout' },
-  { key: 'souliers-sandales', label: 'Soulier & Sandales' },
+  { key: 'souliers-sandales', label: 'Souliers & Sandales' },
   { key: 'sacs', label: 'Sacs' },
 ];
 
 const SHOE_SUBFILTERS = [
   { key: 'all', label: 'Tous' },
-  { key: 'soulier', label: 'Soulier' },
+  { key: 'soulier', label: 'Souliers' },
   { key: 'sandales', label: 'Sandales' },
 ];
+
+type Sort = 'recent' | 'asc' | 'desc';
+
+// minuscules, sans accents
+const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 export default function Shop() {
   const { category } = useParams();
   const navigate = useNavigate();
+  const catTab = category || 'all'; // l'URL est la seule source de vérité
   const [products, setProducts] = useState<ShopProduct[]>([]);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState('');
-  const [catTab, setCatTab] = useState<string>(category || 'all');
   const [shoeSubFilter, setShoeSubFilter] = useState<string>('all');
   const [selSize, setSelSize] = useState<string | null>(null);
-
-  // Compteur de requêtes : évite qu'une réponse réseau arrivée en retard
-  // (ex. l'ancien onglet "Tout", plus lent car il renvoie plus de produits)
-  // n'écrase le résultat déjà à jour d'un changement d'onglet plus récent
-  // (ex. "Sacs"). Sans cette garde, changer d'onglet rapidement pouvait
-  // afficher tous les produits alors que "Sacs" restait sélectionné.
-  const requestIdRef = useRef(0);
+  const [query, setQuery] = useState('');
+  const [sort, setSort] = useState<Sort>('recent');
+  usePageMeta(CAT_TABS.find(t => t.key === catTab && t.key !== 'all')?.label || 'Boutique');
 
   useEffect(() => {
-    setLoading(true);
+    let stale = false; // ignore une réponse arrivée après un changement d'onglet
+    setLoading(true); setErr('');
     setSelSize(null);
     setShoeSubFilter('all');
-
-    const myRequestId = ++requestIdRef.current;
-
-    // استخدام ProductsAPI لتمرير الفلاتر بدلاً من بناء الرابط يدوياً
-    const filters = catTab === 'all' ? undefined : { category: catTab };
-
-    ProductsAPI.getProducts(filters).then((data: ShopProduct[]) => {
-      if (myRequestId !== requestIdRef.current) return; // réponse obsolète, on l'ignore
-      setProducts(data.filter((p: ShopProduct) => p.status === 'active'));
-    }).catch((e: any) => {
-      if (myRequestId !== requestIdRef.current) return;
-      setErr(e.message);
-    }).finally(() => {
-      if (myRequestId === requestIdRef.current) setLoading(false);
-    });
+    ProductsAPI.getProducts(catTab === 'all' ? undefined : { category: catTab })
+      .then(data => { if (!stale) setProducts(data.filter(p => p.status === 'active')); })
+      .catch(e => { if (!stale) setErr(e.message); })
+      .finally(() => { if (!stale) setLoading(false); });
+    return () => { stale = true; };
   }, [catTab]);
 
-  // Sync URL when category param changes
-  useEffect(() => {
-    if (category && category !== catTab) {
-      setCatTab(category);
-    }
-  }, [category]);
-
-  const switchCat = (key: string) => {
-    setCatTab(key);
-    if (key === 'all') navigate('/shop', { replace: true });
-    else navigate(`/shop/${key}`, { replace: true });
-  };
+  const switchCat = (key: string) => navigate(key === 'all' ? '/shop' : `/shop/${key}`, { replace: true });
 
   // Dynamically compute available sizes from the currently loaded products
   const availableSizes = useMemo(() => {
@@ -104,17 +87,37 @@ export default function Shop() {
     return products.filter(p => !/sandale|sandals|mule|tong/i.test(p.name));
   }, [products, catTab, shoeSubFilter]);
 
-  // Filter by selected size
   const filtered = useMemo(() => {
-    if (!selSize) return afterSubFilter;
-    return afterSubFilter.filter(p => (p.sizes || []).includes(selSize));
-  }, [afterSubFilter, selSize]);
+    const words = plain(query).split(/\s+/).filter(Boolean);
+    const price = (p: ShopProduct) => effectivePrice(Number(p.price), Number(p.discount || 0));
+    const list = afterSubFilter.filter(p => {
+      const haystack = plain([p.name, p.category_name, ...(p.colors || []).map(c => c.name)].join(' '));
+      return (!selSize || (p.sizes || []).includes(selSize)) && words.every(w => haystack.includes(w));
+    });
+    if (sort === 'asc') return [...list].sort((a, b) => price(a) - price(b));
+    if (sort === 'desc') return [...list].sort((a, b) => price(b) - price(a));
+    return list; // l'API renvoie déjà les plus récents d'abord
+  }, [afterSubFilter, selSize, query, sort]);
 
   return (
     <div className="min-h-screen bg-ivory">
       <TopBar title="Boutique" />
-      <main className="max-w-md mx-auto px-5 pb-28 pt-4">
+      <main className="max-w-md md:max-w-6xl mx-auto px-5 pb-28 pt-4">
         <h1 className="font-serif text-2xl mb-4">Boutique</h1>
+
+        <div className="flex gap-2 mb-3 md:max-w-xl">
+          <div className="relative flex-1 min-w-0">
+            <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-ink/50 pointer-events-none" />
+            <input type="search" aria-label="Rechercher un produit" placeholder="Nom ou couleur" value={query} onChange={e => setQuery(e.target.value)}
+              className="w-full h-11 pl-10 pr-3 rounded-xl border border-bordergray bg-white text-base focus:border-burgundy outline-none" />
+          </div>
+          <select aria-label="Trier" value={sort} onChange={e => setSort(e.target.value as Sort)}
+            className="h-11 px-2 rounded-xl border border-bordergray bg-white text-sm focus:border-burgundy outline-none">
+            <option value="recent">Nouveautés</option>
+            <option value="asc">Prix croissant</option>
+            <option value="desc">Prix décroissant</option>
+          </select>
+        </div>
 
         {/* Category pills */}
         <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-5 px-5 mb-3">
@@ -182,11 +185,11 @@ export default function Shop() {
           <p className="text-sm text-rose text-center py-12">{err}</p>
         ) : filtered.length === 0 ? (
           <div className="text-center py-20">
-            <p className="text-sm text-ink/40">Aucun produit ne correspond à ce filtre</p>
-            {selSize && <button onClick={() => setSelSize(null)} className="tap text-xs text-burgundy mt-3">Réinitialiser le filtre</button>}
+            <p className="text-sm text-ink/40">Aucun produit ne correspond</p>
+            {(selSize || query) && <button onClick={() => { setSelSize(null); setQuery(''); }} className="tap text-sm text-burgundy mt-3">Effacer les filtres</button>}
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-x-3 gap-y-6">
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-3 md:gap-x-5 gap-y-6">
             {filtered.map((p, i) => <ProductCard key={p.id} product={p} index={i} />)}
           </div>
         )}
