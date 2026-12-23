@@ -15,8 +15,10 @@ export function isFakeTracking(orderId, tracking) {
 }
 
 function apiKey() {
-  const key = process.env.ZR_API_KEY?.trim();
+  // Un copier-coller depuis un téléphone ajoute parfois des espaces ou des caractères invisibles.
+  const key = (process.env.ZR_API_KEY || '').replace(/[\s\u200b-\u200f\u2060\ufeff]/g, '');
   if (!key) throw new HttpError(503, 'ZR Express n’est pas configuré (ZR_API_KEY dans Vercel). Aucun colis créé.');
+  if (!/^[!-~]+$/.test(key)) throw new HttpError(503, 'La clé ZR_API_KEY contient des caractères impossibles : elle a été mal copiée. Copiez de nouveau le jeton complet dans Vercel, puis redéployez.');
   return key;
 }
 
@@ -33,10 +35,13 @@ async function call(method, path, body, withTenant = true) {
   const headers = { 'X-Api-Key': apiKey(), ...(withTenant ? { 'X-Tenant': await getTenant() } : {}), Accept: 'application/json', 'Content-Type': 'application/json' };
   let res, text;
   try {
-    res = await fetch(`${BASE}${path}`, { method, headers, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(10000) });
+    res = await fetch(`${BASE}${path}`, { method, headers, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(25000) });
     text = await res.text();
-  } catch {
-    throw new HttpError(502, 'ZR Express ne répond pas. Réessayez dans un instant.');
+  } catch (err) {
+    console.error('[zrexpress]', method, path.split('/').slice(0, 3).join('/'), err.name, err.cause?.code || '');
+    throw new HttpError(502, err.name === 'TimeoutError'
+      ? `ZR Express met trop de temps à répondre (${path}). Réessayez dans un instant.`
+      : `Connexion à ZR Express impossible (${path}${err.cause?.code ? `, ${err.cause.code}` : ''}). Réessayez dans un instant.`);
   }
   // Ces deux refus arrivent sans explication dans la réponse.
   if (res.status === 401) throw new HttpError(502, 'ZR Express refuse la clé : elle est fausse ou expirée. Créez un nouveau token (API Rest > Token API) et remplacez ZR_API_KEY dans Vercel.');

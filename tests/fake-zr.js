@@ -20,7 +20,7 @@ export function fakeZr() {
     const b = body ? JSON.parse(body) : {};
     const failed = zr.fail?.(method, path);
     if (failed) return failed;
-    if (!headers['X-Api-Key']) return new Response('', { status: 401 });
+    if (headers['X-Api-Key'] !== 'k') return new Response('', { status: 401 });
     if (path === '/users/profile') return Response.json({ memberships: zr.memberships });
     if (headers['X-Tenant'] !== 'tenant-1') return new Response('', { status: 403 });
     if (path === '/territories/search') return page(zr.territories, b);
