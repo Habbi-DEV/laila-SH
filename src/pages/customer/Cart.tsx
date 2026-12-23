@@ -4,17 +4,19 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Plus, Minus, Trash2, ShoppingBag } from 'lucide-react';
 import TopBar from '../../components/customer/TopBar';
 import BottomNav from '../../components/customer/BottomNav';
-import { getCart, updateQty, removeItem } from '../../lib/cart';
+import Img from '../../components/customer/Img';
+import { usePageMeta } from '../../lib/usePageMeta';
+import { getCart, updateQty, removeItem, maxQtyOf } from '../../lib/cart';
 import type { CartItem } from '../../lib/types';
 
 export default function Cart() {
-  const [items, setItems] = useState<CartItem[]>([]);
+  const [items, setItems] = useState<CartItem[]>(getCart);
+  usePageMeta('Mon panier');
   const navigate = useNavigate();
   
   const refresh = () => setItems(getCart());
   
   useEffect(() => {
-    refresh();
     const h = () => refresh();
     window.addEventListener('cart-changed', h);
     return () => window.removeEventListener('cart-changed', h);
@@ -41,7 +43,7 @@ export default function Cart() {
                   <motion.div key={item.key} layout initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, x: -40 }}
                     className="bg-lavender rounded-2xl p-3 flex gap-3 shadow-[0_4px_24px_-8px_rgba(0,0,0,0.08)]">
                     <div className="w-20 h-24 rounded-xl overflow-hidden bg-white shrink-0">
-                      {item.image && <img src={item.image} alt={item.name} className="w-full h-full object-cover" />}
+                      {item.image && <Img width={480} src={item.image} alt={item.name} className="w-full h-full object-cover" />}
                     </div>
                     <div className="flex-1 min-w-0">
                       <h3 className="font-serif text-sm truncate">{item.name}</h3>
@@ -53,14 +55,14 @@ export default function Cart() {
                       </div>
                       <div className="flex items-center justify-between mt-2">
                         <div className="flex items-center border border-bordergray rounded-lg">
-                          <button onClick={() => updateQty(item.key, item.qty - 1)} className="tap w-7 h-7 flex items-center justify-center text-ink/70"><Minus size={13} /></button>
+                          <button aria-label="Diminuer la quantité" disabled={item.qty <= 1} onClick={() => updateQty(item.key, item.qty - 1)} className="tap w-9 h-9 disabled:opacity-30 flex items-center justify-center text-ink/70"><Minus size={13} /></button>
                           <span className="w-7 text-center text-sm">{item.qty}</span>
-                          <button onClick={() => updateQty(item.key, item.qty + 1)} className="tap w-7 h-7 flex items-center justify-center text-ink/70"><Plus size={13} /></button>
+                          <button aria-label="Augmenter la quantité" disabled={item.qty >= maxQtyOf(item)} onClick={() => updateQty(item.key, item.qty + 1)} className="tap w-9 h-9 disabled:opacity-30 flex items-center justify-center text-ink/70"><Plus size={13} /></button>
                         </div>
                         <span className="font-semibold text-burgundy text-sm">{(item.qty * item.price).toFixed(0)} DA</span>
                       </div>
                     </div>
-                    <button onClick={() => removeItem(item.key)} className="tap text-ink/30 hover:text-rose self-start"><Trash2 size={16} /></button>
+                    <button aria-label={`Retirer ${item.name}`} onClick={() => removeItem(item.key)} className="tap p-2 -m-1 text-ink/50 hover:text-rose self-start"><Trash2 size={16} /></button>
                   </motion.div>
                 ))}
               </AnimatePresence>
@@ -75,7 +77,7 @@ export default function Cart() {
         )}
       </main>
       {items.length > 0 && (
-        <div className="fixed bottom-16 inset-x-0 z-30 px-5 pb-2">
+        <div className="fixed bottom-16 md:bottom-4 inset-x-0 z-30 px-5 pb-2">
           <div className="max-w-md mx-auto">
             <button onClick={() => navigate('/checkout')} className="tap w-full h-12 rounded-xl bg-burgundy text-white font-medium">Passer la commande</button>
           </div>

@@ -1,5 +1,7 @@
+import { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
-import { AuthProvider } from './contexts/AuthContext';
+import ScrollToTop from './components/ScrollToTop';
+import Spinner from './components/customer/Spinner';
 import Home from './pages/customer/Home';
 import Shop from './pages/customer/Shop';
 import Product from './pages/customer/Product';
@@ -7,20 +9,17 @@ import Cart from './pages/customer/Cart';
 import Checkout from './pages/customer/Checkout';
 import OrderConfirm from './pages/customer/OrderConfirm';
 import Orders from './pages/customer/Orders';
-import AdminLogin from './pages/admin/Login';
-import AdminRoute from './components/admin/AdminRoute';
-import AdminDashboard from './pages/admin/Dashboard';
-import AdminProducts from './pages/admin/Products';
-import AdminAddProduct from './pages/admin/AddProduct';
-import AdminOrders from './pages/admin/Orders';
-import AdminInventory from './pages/admin/Inventory';
+import NotFound from './pages/customer/NotFound';
+
+// L'administration (et Supabase Auth) n'est pas téléchargée par les clientes.
+const AdminApp = lazy(() => import('./pages/admin/AdminApp'));
 
 export default function App() {
   return (
-    <AuthProvider>
-      <BrowserRouter>
+    <BrowserRouter>
+      <ScrollToTop />
+      <Suspense fallback={<div className="min-h-screen bg-softgray flex items-center justify-center"><Spinner /></div>}>
         <Routes>
-          {/* Customer */}
           <Route path="/" element={<Home />} />
           <Route path="/shop" element={<Shop />} />
           <Route path="/shop/:category" element={<Shop />} />
@@ -29,17 +28,10 @@ export default function App() {
           <Route path="/checkout" element={<Checkout />} />
           <Route path="/order/:id" element={<OrderConfirm />} />
           <Route path="/orders" element={<Orders />} />
-          {/* Admin */}
-          <Route path="/admin" element={<AdminLogin />} />
-          <Route path="/admin/login" element={<AdminLogin />} />
-          <Route path="/admin/dashboard" element={<AdminRoute><AdminDashboard /></AdminRoute>} />
-          <Route path="/admin/products" element={<AdminRoute><AdminProducts /></AdminRoute>} />
-          <Route path="/admin/products/new" element={<AdminRoute><AdminAddProduct /></AdminRoute>} />
-          <Route path="/admin/products/:id/edit" element={<AdminRoute><AdminAddProduct /></AdminRoute>} />
-          <Route path="/admin/orders" element={<AdminRoute><AdminOrders /></AdminRoute>} />
-          <Route path="/admin/inventory" element={<AdminRoute><AdminInventory /></AdminRoute>} />
+          <Route path="/admin/*" element={<AdminApp />} />
+          <Route path="*" element={<NotFound />} />
         </Routes>
-      </BrowserRouter>
-    </AuthProvider>
+      </Suspense>
+    </BrowserRouter>
   );
 }

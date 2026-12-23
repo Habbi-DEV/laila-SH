@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import {
   AlertTriangle, GitMerge, Check, Home, Store, Ban, ShieldAlert, Undo2, RotateCcw, Eye, EyeOff,
   Truck, FileText, Package, Search, Phone, ChevronDown, Table2, LayoutGrid, Download, MapPin,
@@ -21,6 +21,7 @@ const statusColor: Record<string, string> = {
 };
 const flow = ['pending', 'confirmed', 'shipped', 'delivered'];
 const KANBAN_COLUMNS = ['pending', 'confirmed', 'shipped', 'delivered'];
+const MERGEABLE = ['pending', 'confirmed'];
 const FILTER_TABS = ['all', 'pending', 'confirmed', 'shipped', 'delivered', 'returned', 'cancelled'];
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -43,6 +44,7 @@ export default function AdminOrders() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState('');
+  const [actionErr, setActionErr] = useState('');
   const [open, setOpen] = useState<number | null>(null);
   const [showMerged, setShowMerged] = useState(false);
   const [mergeTarget, setMergeTarget] = useState<number | null>(null);
@@ -77,7 +79,7 @@ export default function AdminOrders() {
 
   const { dupIds, dupGroups } = useMemo(() => {
     const now = Date.now();
-    const recent = orders.filter(o => o.status !== 'merged' && now - new Date(o.created_at).getTime() < DAY);
+    const recent = orders.filter(o => MERGEABLE.includes(o.status) && now - new Date(o.created_at).getTime() < DAY);
     const byPhone = new Map<string, Order[]>();
     recent.forEach(o => {
       const p = (o.phone || '').replace(/\s/g, '');
@@ -98,6 +100,8 @@ export default function AdminOrders() {
 
   const nonMerged = useMemo(() => orders.filter(o => o.status !== 'merged'), [orders]);
 
+  const fakeCount = orders.filter(o => o.tracking_is_fake && !['cancelled', 'returned', 'merged'].includes(o.status)).length;
+
   const counts = useMemo(() => {
     const map: Record<string, number> = { all: nonMerged.length };
     FILTER_TABS.slice(1).forEach(s => { map[s] = nonMerged.filter(o => o.status === s).length; });
@@ -114,28 +118,29 @@ export default function AdminOrders() {
     });
   }, [orders, nonMerged, showMerged, query, statusFilter]);
 
-  const advance = async (o: Order) => {
+  const advance = (o: Order) => {
     const idx = flow.indexOf(o.status);
     const next = idx >= 0 && idx < flow.length - 1 ? flow[idx + 1] : o.status;
-    await OrdersAPI.updateOrderStatus(o.id, next);
-    refresh();
+    return changeStatus(o, next);
   };
 
   const changeStatus = async (o: Order, status: string) => {
+    setActionErr('');
     setActionLoading(o.id);
     try {
       await OrdersAPI.updateOrderStatus(o.id, status);
       refresh();
-    } catch (e: any) { setErr(e.message); }
+    } catch (e: any) { setActionErr(`Commande n° ${o.id} : ${e.message}`); }
     setActionLoading(null);
   };
 
   const sendToShipping = async (o: Order) => {
+    setActionErr('');
     setShippingLoading(o.id);
     try {
       await OrdersAPI.createShippingParcel(o.id);
       refresh();
-    } catch (e: any) { setErr(e.message); }
+    } catch (e: any) { setActionErr(`Commande n° ${o.id} : ${e.message}`); }
     setShippingLoading(null);
   };
 
@@ -144,7 +149,7 @@ export default function AdminOrders() {
     try {
       await UsersAPI.updateCustomer({ phone: o.phone, is_blacklisted: blacklist, name: o.customer_name });
       refresh();
-    } catch (e: any) { setErr(e.message); }
+    } catch (e: any) { setActionErr(`Commande n° ${o.id} : ${e.message}`); }
     setBlacklistLoading(null);
   };
 
@@ -238,6 +243,19 @@ export default function AdminOrders() {
         </div>
       </div>
 
+      {actionErr && (
+        <div role="alert" className="mb-4 rounded-2xl border border-rose/40 bg-rose/10 p-3.5 flex items-start gap-3">
+          <AlertTriangle size={18} className="text-rose mt-0.5 shrink-0" />
+          <p className="flex-1 text-sm text-ink">{actionErr}</p>
+          <button onClick={() => setActionErr('')} className="text-xs font-medium text-rose">Fermer</button>
+        </div>
+      )}
+      {fakeCount > 0 && (
+        <div className="mb-4 rounded-2xl border border-rose/40 bg-rose/10 p-3.5 flex items-start gap-3">
+          <AlertTriangle size={18} className="text-rose mt-0.5 shrink-0" />
+          <p className="flex-1 text-sm text-ink">{fakeCount} commande(s) ont un faux numéro de suivi créé par l’ancienne version. Vérifiez-les dans votre espace Yalidine.</p>
+        </div>
+      )}
       {dupGroups.length > 0 && (
         <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }}
           className="mb-4 rounded-2xl border border-amber-300/60 bg-amber-50 p-3.5 flex items-start gap-3">
@@ -306,7 +324,7 @@ export default function AdminOrders() {
                   <div className="mx-3.5 mb-3 rounded-xl bg-rose/10 border border-rose/30 p-3 flex items-start gap-2.5">
                     <ShieldAlert size={16} className="text-rose mt-0.5 shrink-0" />
                     <div className="flex-1">
-                      <p className="text-xs font-semibold text-rose">⚠️ High-Risk: client a refusé des livraisons avant.</p>
+                      <p className="text-xs font-semibold text-rose">Client à risque : il a refusé des livraisons avant.</p>
                       <p className="text-[11px] text-rose/70 mt-0.5">Ce numéro ({o.phone}) est sur liste noire. Vérifiez avant d'expédier.</p>
                     </div>
                   </div>
@@ -386,10 +404,10 @@ export default function AdminOrders() {
 
                         {o.tracking_number && (
                           <div className="mt-3 rounded-xl bg-burgundy/[0.04] border border-burgundy/15 p-3">
-                            <div className="flex items-center gap-2 mb-2"><Package size={14} className="text-burgundy" /><p className="text-[11px] font-semibold text-burgundy">Colis envoyé au transporteur</p></div>
+                            <div className="flex items-center gap-2 mb-2"><Package size={14} className="text-burgundy" /><p className="text-[11px] font-semibold text-burgundy">{o.tracking_is_fake ? 'Faux numéro : ce colis n’existe pas chez Yalidine' : 'Colis envoyé au transporteur'}</p></div>
                             <div className="flex items-center justify-between gap-2">
                               <div className="min-w-0"><p className="text-[10px] text-ink/40 tracking-wide">N° de suivi</p><p className="text-sm font-mono font-medium text-ink truncate">{o.tracking_number}</p></div>
-                              {o.shipping_voucher_url && (
+                              {o.shipping_voucher_url && !o.tracking_is_fake && (
                                 <a href={o.shipping_voucher_url} target="_blank" rel="noopener noreferrer" className="tap shrink-0 h-9 px-3 rounded-lg bg-burgundy text-white text-xs font-medium flex items-center gap-1.5"><FileText size={14} /> Bordereau</a>
                               )}
                             </div>
@@ -429,7 +447,7 @@ export default function AdminOrders() {
                                   {actionLoading === o.id ? <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" /> : <><Check size={15} /> Marquer: {statusLabel[flow[flow.indexOf(o.status) + 1]]}</>}
                                 </button>
                               )}
-                              {(o.status === 'confirmed' || o.status === 'pending') && !o.tracking_number && (
+                              {((MERGEABLE.includes(o.status) && !o.tracking_number) || (o.tracking_is_fake && [...MERGEABLE, 'shipped'].includes(o.status))) && (
                                 <button onClick={() => sendToShipping(o)} disabled={shippingLoading === o.id}
                                   className="tap w-full h-10 rounded-xl border border-burgundy/30 text-burgundy text-sm font-medium flex items-center justify-center gap-1.5 disabled:opacity-50">
                                   {shippingLoading === o.id ? <span className="w-4 h-4 border-2 border-burgundy/30 border-t-burgundy rounded-full animate-spin" /> : <><Truck size={15} /> Envoyer à la livraison</>}
@@ -449,7 +467,7 @@ export default function AdminOrders() {
                               ) : (
                                 <button onClick={() => toggleBlacklist(o, true)} disabled={blacklistLoading === o.phone}
                                   className="tap w-full h-10 rounded-xl border border-rose/30 text-rose text-sm font-medium flex items-center justify-center gap-1.5 disabled:opacity-50">
-                                  {blacklistLoading === o.phone ? <span className="w-4 h-4 border-2 border-rose/30 border-t-rose rounded-full animate-spin" /> : <><Ban size={15} /> Blacklist Customer</>}
+                                  {blacklistLoading === o.phone ? <span className="w-4 h-4 border-2 border-rose/30 border-t-rose rounded-full animate-spin" /> : <><Ban size={15} /> Ajouter à la liste noire</>}
                                 </button>
                               )}
                             </>

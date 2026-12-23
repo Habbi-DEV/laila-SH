@@ -1,0 +1,31 @@
+import supabase from './_utils/db-client.js';
+import { effectivePrice } from './_utils/pricing.js';
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// Aperçu d'un produit pour WhatsApp, Facebook, etc. qui n'exécutent pas JavaScript.
+// Seuls leurs robots arrivent ici (voir vercel.json) ; les visiteurs reçoivent la boutique.
+export default async function handler(req, res) {
+  const id = Number(req.query.id) || 0;
+  const url = `https://${req.headers.host}/product/${id}`;
+  try {
+    const [{ data: p }, { data: variants }] = await Promise.all([
+      supabase.from('products').select('*').eq('id', id).eq('status', 'active').maybeSingle(),
+      supabase.from('product_variants').select('images,is_default').eq('product_id', id),
+    ]);
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    if (!p) return res.status(404).send('<!doctype html><title>Produit introuvable — Laila Shoes</title>');
+    const image = (variants || []).find(v => v.is_default)?.images?.[0] || variants?.[0]?.images?.[0] || `https://${req.headers.host}/images/hero-campaign.jpg`;
+    const title = `${p.name} — ${effectivePrice(Number(p.price), Number(p.discount || 0)).toFixed(0)} DA`;
+    const description = (p.description || 'Paiement à la livraison dans toute l’Algérie.').slice(0, 200);
+    res.setHeader('Cache-Control', 'public, s-maxage=600');
+    return res.status(200).send(`<!doctype html><html lang="fr"><head><meta charset="utf-8">
+<title>${esc(title)}</title><meta name="description" content="${esc(description)}"><link rel="canonical" href="${esc(url)}">
+<meta property="og:type" content="product"><meta property="og:site_name" content="Laila Shoes"><meta property="og:url" content="${esc(url)}">
+<meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(description)}"><meta property="og:image" content="${esc(new URL(image, url).href)}">
+<meta name="twitter:card" content="summary_large_image"></head><body><h1>${esc(p.name)}</h1><p>${esc(description)}</p></body></html>`);
+  } catch (err) {
+    console.error('share', err);
+    return res.status(500).send('Erreur');
+  }
+}

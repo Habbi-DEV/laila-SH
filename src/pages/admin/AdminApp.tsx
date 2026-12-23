@@ -1,0 +1,28 @@
+import { Routes, Route } from 'react-router-dom';
+import { AuthProvider } from '../../contexts/AuthContext';
+import AdminRoute from '../../components/admin/AdminRoute';
+import NotFound from '../customer/NotFound';
+import AdminLogin from './Login';
+import AdminDashboard from './Dashboard';
+import AdminProducts from './Products';
+import AdminAddProduct from './AddProduct';
+import AdminOrders from './Orders';
+import AdminInventory from './Inventory';
+
+export default function AdminApp() {
+  return (
+    <AuthProvider>
+      <Routes>
+        <Route index element={<AdminLogin />} />
+        <Route path="login" element={<AdminLogin />} />
+        <Route path="dashboard" element={<AdminRoute><AdminDashboard /></AdminRoute>} />
+        <Route path="products" element={<AdminRoute><AdminProducts /></AdminRoute>} />
+        <Route path="products/new" element={<AdminRoute><AdminAddProduct /></AdminRoute>} />
+        <Route path="products/:id/edit" element={<AdminRoute><AdminAddProduct /></AdminRoute>} />
+        <Route path="orders" element={<AdminRoute><AdminOrders /></AdminRoute>} />
+        <Route path="inventory" element={<AdminRoute><AdminInventory /></AdminRoute>} />
+        <Route path="*" element={<NotFound />} />
+      </Routes>
+    </AuthProvider>
+  );
+}

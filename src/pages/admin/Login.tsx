@@ -43,7 +43,7 @@ export default function AdminLogin() {
               <label className="text-xs text-ink/60 mb-1.5 block">Email</label>
               <div className="relative">
                 <Mail size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-ink/40" />
-                <input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="admin@laila.dz"
+                <input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="vous@exemple.com"
                   className="w-full h-12 pl-10 pr-4 rounded-xl border border-bordergray bg-white text-sm focus:border-burgundy focus:ring-2 focus:ring-burgundy/10 outline-none transition" />
               </div>
             </div>
@@ -65,7 +65,6 @@ export default function AdminLogin() {
           <div className="text-center mt-6">
             <Link to="/" className="text-xs text-ink/50 tap">← Retour à la boutique</Link>
           </div>
-          <p className="text-center text-[10px] text-ink/30 mt-4">Démo: admin@laila.dz / admin123</p>
         </motion.div>
       </div>
     </div>

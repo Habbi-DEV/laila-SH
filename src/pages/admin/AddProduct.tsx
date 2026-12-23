@@ -5,6 +5,7 @@ import { ChevronLeft, Plus, Trash2, Star, ImagePlus, X, Check, Eye } from 'lucid
 import AdminShell from '../../components/admin/AdminShell';
 import Spinner from '../../components/customer/Spinner';
 import { ProductsAPI, UploadAPI } from '../../lib/api';
+import { compressImage } from '../../lib/compressImage';
 import { effectivePrice } from '../../lib/cart';
 import { SHOE_SIZES, BAG_SIZES } from '../../lib/types';
 import type { Category, ProductVariant } from '../../lib/types';
@@ -28,6 +29,7 @@ export default function AdminAddProduct() {
   const { id } = useParams();
   const navigate = useNavigate();
   const isEdit = !!id;
+  const createdId = useRef(0);
   const fileRefs = useRef<Record<number, HTMLInputElement | null>>({});
 
   const [categories, setCategories] = useState<Category[]>([]);
@@ -41,6 +43,7 @@ export default function AdminAddProduct() {
   const [variants, setVariants] = useState<VState[]>([]);
   const [loading, setLoading] = useState(isEdit);
   const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [err, setErr] = useState('');
   const [previewColor, setPreviewColor] = useState(0);
 
@@ -106,21 +109,20 @@ export default function AdminAddProduct() {
 
   // ---- image upload ----
   const uploadImage = async (vIdx: number, file: File) => {
-    const reader = new FileReader();
-    reader.onload = async () => {
-      const base64 = (reader.result as string).split(',')[1];
-      try {
-        const { url } = await UploadAPI.uploadImage(file.name, base64, file.type);
-        updateVariant(vIdx, { images: [...variants[vIdx].images, url] });
-      } catch (e: any) { setErr('Upload échoué: ' + e.message); }
-    };
-    reader.readAsDataURL(file);
+    try {
+      const { base64, type } = await compressImage(file);
+      const { url } = await UploadAPI.uploadImage(file.name, base64, type);
+      // Toujours partir de l'état le plus récent, sinon les photos s'écrasent entre elles.
+      setVariants(vs => vs.map((v, i) => i === vIdx ? { ...v, images: [...v.images, url] } : v));
+    } catch (e: any) { setErr('Envoi échoué : ' + e.message); }
   };
 
-  const onFile = (vIdx: number, e: React.ChangeEvent<HTMLInputElement>) => {
+  const onFile = async (vIdx: number, e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
-    files.forEach(f => uploadImage(vIdx, f));
     e.target.value = '';
+    setUploading(true); setErr('');
+    for (const f of files) await uploadImage(vIdx, f); // l'une après l'autre, dans l'ordre choisi
+    setUploading(false);
   };
 
   // ---- save ----
@@ -128,6 +130,7 @@ export default function AdminAddProduct() {
     if (!name.trim()) return 'Nom requis';
     if (!categoryId) return 'Catégorie requise';
     if (!price || Number(price) <= 0) return 'Prix invalide';
+    if (Number(discount) < 0 || Number(discount) >= 100) return 'La remise doit être comprise entre 0 et 99 %';
     if (variants.length === 0) return 'Ajoutez au moins une couleur';
     for (const v of variants) {
       if (!v.color_name.trim()) return 'Chaque couleur doit avoir un nom';
@@ -154,11 +157,13 @@ export default function AdminAddProduct() {
       if (isEdit) {
         await ProductsAPI.updateProduct({ id: productId, ...payload });
       } else {
-        const created = await ProductsAPI.createProduct(payload);
-        productId = created.id;
+        // Si l'étape des couleurs échoue, réessayer ne doit pas créer un second produit.
+        if (createdId.current) await ProductsAPI.updateProduct({ id: createdId.current, ...payload });
+        else createdId.current = (await ProductsAPI.createProduct(payload)).id;
+        productId = createdId.current;
       }
       const vrows = vs.map(v => ({
-        product_id: productId, color_name: v.color_name, color_hex: v.color_hex,
+        id: v.id, product_id: productId, color_name: v.color_name, color_hex: v.color_hex,
         color_type: v.color_type, is_default: v.is_default, images: v.images, sizes: v.sizes,
       }));
       await ProductsAPI.updateVariants(productId, vrows);
@@ -178,8 +183,8 @@ export default function AdminAddProduct() {
         <div className="max-w-md mx-auto px-4 h-14 flex items-center justify-between">
           <button onClick={() => navigate(-1)} className="tap p-1.5 text-ink"><ChevronLeft size={22} /></button>
           <span className="font-serif text-base">{isEdit ? 'Modifier' : 'Ajouter un produit'}</span>
-          <button onClick={save} disabled={saving} className="tap h-9 px-4 rounded-full bg-burgundy text-white text-sm font-medium flex items-center gap-1.5 disabled:opacity-50">
-            {saving ? <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" /> : <Check size={15} />} Enregistrer
+          <button onClick={save} disabled={saving || uploading} className="tap h-9 px-4 rounded-full bg-burgundy text-white text-sm font-medium flex items-center gap-1.5 disabled:opacity-50">
+            {saving ? <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" /> : <Check size={15} />} {uploading ? 'Envoi des photos…' : 'Enregistrer'}
           </button>
         </div>
       </header>

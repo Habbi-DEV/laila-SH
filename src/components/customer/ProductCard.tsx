@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import type { Product } from '../../lib/types';
+import Img from './Img';
 import { effectivePrice } from '../../lib/cart';
 
 interface CardProduct extends Product { cover_image?: string; in_stock?: boolean }
@@ -19,7 +20,7 @@ export default function ProductCard({ product, index = 0 }: { product: CardProdu
         <div className="rounded-2xl overflow-hidden bg-lavender shadow-[0_4px_24px_-8px_rgba(0,0,0,0.08)]">
           <div className="relative aspect-[4/5] bg-white">
             {product.cover_image ? (
-              <img src={product.cover_image} alt={product.name} className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105" />
+              <Img width={480} src={product.cover_image} alt={product.name} className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105" />
             ) : (
               <div className="w-full h-full shimmer" />
             )}
