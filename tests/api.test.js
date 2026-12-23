@@ -195,6 +195,18 @@ test('expédition : sans configuration ou en cas de refus, rien ne change', asyn
   assert.equal(db.order_tracking.length, 0);
 });
 
+test('wilayas non desservies : absentes de la liste, commande refusée', async () => {
+  db.wilayas.push({ id: 33, name: 'Illizi', home_shipping_price: 1700, desk_shipping_price: 1300 });
+  db.communes.push({ id: 9, wilaya_id: 33, name: 'Illizi' });
+  assert.deepEqual((await call(orders, 'GET', { type: 'wilayas' }, null, false)).body.map(w => w.id), [16]);
+  const before = stock();
+  const r = await place({ wilaya_id: 33, commune_id: 9 });
+  assert.equal(r.code, 400);
+  assert.match(r.body.error, /Illizi/);
+  assert.equal(db.orders.length, 0);
+  assert.equal(stock(), before);
+});
+
 test('clé ZR Express : texte complet du bouton « Copier » accepté', async t => {
   const { body } = await place();
   state.user = ADMIN;
@@ -282,14 +294,14 @@ test('communes : variante d’orthographe signalée, commune voisine jamais conf
 });
 
 test('vérification ZR Express : écarts signalés, aucun colis créé', async t => {
-  db.wilayas.push({ id: 33, name: 'Illizi', home_shipping_price: 1700, desk_shipping_price: 1300 });
+  db.wilayas.push({ id: 58, name: 'El Menia', home_shipping_price: 1700, desk_shipping_price: 1300 });
   db.communes.push({ id: 6, wilaya_id: 16, name: 'Hydra' }, { id: 7, wilaya_id: 16, name: 'Ouled Fayet' });
   assert.equal((await call(orders, 'POST', { type: 'carrier-check' }, {})).code, 403);
   state.user = ADMIN;
   const zr = connectZr(t);
   const { code, body } = await call(orders, 'POST', { type: 'carrier-check' }, {});
   assert.equal(code, 200);
-  assert.deepEqual(body.missing_wilayas, ['Illizi']);
+  assert.deepEqual(body.missing_wilayas, ['El Menia']);
   assert.deepEqual(body.unknown_communes, ['Hydra (Alger)']);
   assert.deepEqual(body.similar_communes, ['Ouled Fayet → Ould Fayet (Alger)']);
   assert.deepEqual(body.prices, [{ id: 16, name: 'Alger', home: 600, zr_home: 650, desk: 500, zr_desk: 400 }]);
