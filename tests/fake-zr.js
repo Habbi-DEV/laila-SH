@@ -3,6 +3,7 @@ export function fakeZr() {
   const t = (id, level, name, parentId, code) => ({ id, level, name, parentId, code, delivery: { hasHomeDelivery: true, hasPickupPoint: true } });
   const hub = (id, name, w, c, isPickupPoint = true) => ({ id, name, isPickupPoint, address: { cityTerritoryId: w, districtTerritoryId: c, district: name, street: 'Rue 1' } });
   const zr = {
+    memberships: [{ tenantId: 'tenant-1', isActive: true, isDefault: true }, { tenantId: 'tenant-2', isActive: true, isDefault: false }],
     parcels: [], fail: null, afterCreate: null,
     territories: [t('w16', 'wilaya', 'Alger', null, 16), t('w31', 'wilaya', 'Oran', null, 31), t('c-bez', 'commune', 'Bab ezzouar', 'w16', 1621), t('c-kou', 'commune', 'Kouba', 'w16', 1618),
       t('c-fay', 'commune', 'Ould Fayet', 'w16', 1640), t('c-reg', 'commune', 'Réghaïa', 'w16', 1643), t('c-oran', 'commune', 'Oran', 'w31', 3101)],
@@ -20,7 +21,8 @@ export function fakeZr() {
     const failed = zr.fail?.(method, path);
     if (failed) return failed;
     if (!headers['X-Api-Key']) return new Response('', { status: 401 });
-    if (!headers['X-Tenant']) return new Response('', { status: 403 });
+    if (path === '/users/profile') return Response.json({ memberships: zr.memberships });
+    if (headers['X-Tenant'] !== 'tenant-1') return new Response('', { status: 403 });
     if (path === '/territories/search') return page(zr.territories, b);
     if (path === '/hubs/search') return page(zr.hubs, b);
     if (path === '/workflows/search') return page([{ id: 'f', isDefault: true, states: [{ id: 'state-new', name: 'commande_recue' }, { id: 'state-ready', name: 'pret_a_expedier' }] }], b);

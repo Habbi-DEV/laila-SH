@@ -161,7 +161,7 @@ test('fusion : une fois, même téléphone', async () => {
 
 // Faux serveur ZR Express, branché à la place de fetch.
 function connectZr(t) {
-  Object.assign(process.env, { ZR_API_KEY: 'k', ZR_TENANT_ID: 't' });
+  Object.assign(process.env, { ZR_API_KEY: 'k' });
   const zr = fakeZr();
   const f = mock.method(globalThis, 'fetch', zr.fetch);
   t.after(() => f.mock.restore());
@@ -180,6 +180,10 @@ test('expédition : sans configuration ou en cas de refus, rien ne change', asyn
     assert.equal(r.code, 502);
     assert.match(r.body.error, text);
   }
+  zr.fail = null;
+  zr.memberships.forEach(m => { m.isDefault = false; });
+  assert.match((await ship(body.id)).body.error, /ajoutez ZR_TENANT_ID/);
+  process.env.ZR_TENANT_ID = 'tenant-1';
   zr.fail = (m, p) => m === 'POST' && p === '/parcels' && Response.json({ title: 'General.Validation', errors: [{ code: 'x', description: 'Name too long' }] }, { status: 400 });
   assert.match((await ship(body.id)).body.error, /Name too long/);
   assert.equal(db.orders[0].status, 'pending');

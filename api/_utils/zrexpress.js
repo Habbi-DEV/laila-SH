@@ -14,18 +14,26 @@ export function isFakeTracking(orderId, tracking) {
   return new RegExp(`^YLND${Number(orderId)}\\d{6}$`).test(String(tracking || ''));
 }
 
-function credentials() {
+function apiKey() {
   const key = process.env.ZR_API_KEY?.trim();
-  const tenant = process.env.ZR_TENANT_ID?.trim();
-  if (!key || !tenant) throw new HttpError(503, 'ZR Express n’est pas configuré (ZR_API_KEY et ZR_TENANT_ID dans Vercel). Aucun colis créé.');
-  return { 'X-Api-Key': key, 'X-Tenant': tenant };
+  if (!key) throw new HttpError(503, 'ZR Express n’est pas configuré (ZR_API_KEY dans Vercel). Aucun colis créé.');
+  return key;
 }
 
-async function call(method, path, body) {
-  const headers = { ...credentials(), Accept: 'application/json', 'Content-Type': 'application/json' };
+// Le profil donne l'identifiant du compte : ZR_TENANT_ID n'est utile qu'avec plusieurs comptes.
+const getTenant = () => process.env.ZR_TENANT_ID?.trim() || cached('tenant', async () => {
+  const { memberships } = await call('GET', '/users/profile', null, false);
+  const active = (memberships || []).filter(m => m.tenantId && m.isActive !== false);
+  const found = active.length === 1 ? active[0] : active.find(m => m.isDefault);
+  if (!found) throw new HttpError(502, 'Compte ZR Express introuvable à partir de la clé : ajoutez ZR_TENANT_ID dans Vercel.');
+  return found.tenantId;
+});
+
+async function call(method, path, body, withTenant = true) {
+  const headers = { 'X-Api-Key': apiKey(), ...(withTenant ? { 'X-Tenant': await getTenant() } : {}), Accept: 'application/json', 'Content-Type': 'application/json' };
   let res, text;
   try {
-    res = await fetch(`${BASE}${path}`, { method, headers, body: body && JSON.stringify(body), signal: AbortSignal.timeout(10000) });
+    res = await fetch(`${BASE}${path}`, { method, headers, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(10000) });
     text = await res.text();
   } catch {
     throw new HttpError(502, 'ZR Express ne répond pas. Réessayez dans un instant.');
@@ -34,7 +42,7 @@ async function call(method, path, body) {
   if (res.status === 401) throw new HttpError(502, 'ZR Express refuse la clé : elle est fausse ou expirée. Créez un nouveau token (API Rest > Token API) et remplacez ZR_API_KEY dans Vercel.');
   let data = null;
   try { data = JSON.parse(text); } catch { /* réponse non JSON */ }
-  if (res.status === 403 && !data?.detail) throw new HttpError(502, 'ZR Express refuse l’accès : vérifiez ZR_TENANT_ID dans Vercel et les droits de votre compte.');
+  if (res.status === 403 && !data?.detail) throw new HttpError(502, 'ZR Express refuse l’accès : votre compte n’a pas les droits nécessaires (supplier-admin), ou ZR_TENANT_ID est faux dans Vercel.');
   if (!res.ok || !data) {
     const errors = Array.isArray(data?.errors) ? data.errors.map(e => e?.description || e?.code).filter(Boolean).join(' ; ') : '';
     throw new HttpError(502, `ZR Express a refusé la demande (${res.status}) : ${errors || data?.detail || data?.title || 'réponse inattendue'}`);
@@ -151,7 +159,7 @@ async function readTracking(id) {
 
 // Renvoie toujours un numéro donné par ZR Express, jamais un numéro inventé.
 export async function createZrParcel(order, shipping, { siteNames = [], hubId = null } = {}) {
-  credentials();
+  apiKey();
   const ref = reference(order);
   const amount = Math.round(Number(order.total)); // comprend déjà la livraison
   const phone = normalizePhone(order.phone);
@@ -204,7 +212,7 @@ export async function getZrLabel(tracking) {
 
 // Contrôle sans rien créer : accès, communes reconnues, écarts de prix.
 export async function checkZr(wilayas, communes) {
-  credentials();
+  apiKey();
   const [territories, hubs, stateId, { rates = [] }] = await Promise.all([
     getTerritories(), getHubs(), getReadyState(), call('GET', '/delivery-pricing/rates'),
     findByReference('laila-0', '0550000000'), // même recherche qu'avant chaque envoi

@@ -15,7 +15,7 @@ Les variables d'environnement sont décrites dans `.env.example`.
 ## Avant de déployer
 
 1. Dans Vercel, définir `ADMIN_EMAILS`. Sans elle, personne n'accède à l'administration.
-2. Définir `ZR_API_KEY` et `ZR_TENANT_ID`, puis cliquer sur « Vérifier ZR Express » dans la page Commandes : accès, communes et prix sont contrôlés sans créer de colis. Sans ces variables, aucun colis n'est créé et l'admin affiche une erreur.
+2. Définir `ZR_API_KEY`, puis cliquer sur « Vérifier ZR Express » dans la page Commandes : accès, communes et prix sont contrôlés sans créer de colis. Sans cette variable, aucun colis n'est créé et l'admin affiche une erreur.
 3. Dans Supabase > Authentication, désactiver les inscriptions publiques.
 4. Créer un premier colis réel et vérifier dans ZR Express le montant à encaisser.
 
