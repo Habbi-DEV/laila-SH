@@ -9,6 +9,8 @@ import AdminProducts from './Products';
 import AdminAddProduct from './AddProduct';
 import AdminOrders from './Orders';
 import AdminInventory from './Inventory';
+import AdminAccount from './Account';
+import ResetPassword from './ResetPassword';
 
 export default function AdminApp() {
   return (
@@ -16,6 +18,8 @@ export default function AdminApp() {
       <Routes>
         <Route index element={<AdminLogin />} />
         <Route path="login" element={<AdminLogin />} />
+        <Route path="reset-password" element={<ResetPassword />} />
+        <Route path="account" element={<AdminRoute><AdminAccount /></AdminRoute>} />
         <Route path="dashboard" element={<AdminRoute><AdminDashboard /></AdminRoute>} />
         <Route path="products" element={<AdminRoute><AdminProducts /></AdminRoute>} />
         <Route path="products/new" element={<AdminRoute><AdminAddProduct /></AdminRoute>} />
