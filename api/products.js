@@ -52,6 +52,12 @@ export default async function handler(req, res) {
   // الأنواع المتاحة: 'product', 'category', 'variant', 'inventory'
   const type = req.query.type || 'product';
 
+  // Réponses publiques gardées 1 min par le CDN de Vercel, puis rafraîchies en arrière-plan.
+  // Prix et stock sont revérifiés à la commande. L'admin (`fresh`) lit toujours la base.
+  const cachePublic = () => res.setHeader('Cache-Control', req.headers.authorization || req.query.fresh
+    ? 'private, no-store'
+    : 'public, max-age=0, s-maxage=60, stale-while-revalidate=600');
+
   try {
     // ==========================================
     // 1. طلبات الجلب (GET)
@@ -98,6 +104,7 @@ export default async function handler(req, res) {
       if (type === 'category') {
         const { data, error } = await supabase.from('categories').select('*').order('id', { ascending: true });
         if (error) throw error;
+        cachePublic();
         return res.status(200).json(data);
       }
 
@@ -121,37 +128,38 @@ export default async function handler(req, res) {
         // silencieusement ignoré et l'API renvoyait toujours tous les produits, quelle
         // que soit la catégorie sélectionnée côté client.
         const { id, cat, featured } = req.query;
-        const { data: categories, error: cerr } = await supabase.from('categories').select('*');
-        if (cerr) throw cerr;
+        const rows = async query => {
+          const { data, error } = await query;
+          if (error) throw error;
+          return data;
+        };
+        const categoriesQuery = rows(supabase.from('categories').select('*'));
 
         let q = supabase.from('products').select('*');
         if (!isAdmin) q = q.eq('status', 'active');
         if (id) q = q.eq('id', Number(id) || 0);
         else if (cat) {
-          const cid = (categories.find(c => c.slug === cat) || {}).id;
+          const cid = (await categoriesQuery).find(c => c.slug === cat)?.id;
           q = q.eq('category_id', cid || 0); // catégorie inconnue : aucun produit
         }
         if (featured === 'true' && !id) q = q.eq('featured', true);
-        
-        const { data: products, error: perr } = await q.order('created_at', { ascending: false });
-        if (perr) throw perr;
 
+        // Les trois lectures partent ensemble : un seul aller-retour vers la base.
+        let vq = supabase.from('product_variants').select('*');
+        if (id) vq = vq.eq('product_id', Number(id) || 0);
+        const [categories, products, variants] = await Promise.all([
+          categoriesQuery,
+          rows(q.order('created_at', { ascending: false })),
+          rows(vq.order('is_default', { ascending: false })),
+        ]);
         const out = withCategoryName(products, categories);
 
         if (id) {
           if (!out.length) throw new HttpError(404, 'Produit introuvable');
-          const { data: variants, error: verr } = await supabase.from('product_variants').select('*').eq('product_id', Number(id)).order('is_default', { ascending: false });
-          if (verr) throw verr;
+          cachePublic();
           return res.status(200).json({ product: out[0], variants });
         }
-
-        const pids = out.map(p => p.id);
-        let variants = [];
-        if (pids.length) {
-          const { data: vdata, error: vlerr } = await supabase.from('product_variants').select('*').in('product_id', pids);
-          if (vlerr) throw vlerr;
-          variants = vdata || [];
-        }
+        cachePublic();
         return res.status(200).json(attachVariantsSummary(out, variants));
       }
     }

@@ -256,12 +256,14 @@ export default async function handler(req, res) {
       if (type === 'wilayas') {
         const { data, error } = await supabase.from('wilayas').select('*').order('id', { ascending: true });
         if (error) throw error;
+        res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=3600, stale-while-revalidate=86400');
         return res.status(200).json(data);
       }
       if (type === 'communes') {
         if (!Number(req.query.wilaya_id)) throw new HttpError(400, 'wilaya_id requis');
         const { data, error } = await supabase.from('communes').select('*').eq('wilaya_id', Number(req.query.wilaya_id)).order('name', { ascending: true });
         if (error) throw error;
+        res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=3600, stale-while-revalidate=86400');
         return res.status(200).json(data);
       }
       if (type === 'order') {

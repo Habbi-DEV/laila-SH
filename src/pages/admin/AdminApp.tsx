@@ -1,3 +1,4 @@
+import { MotionConfig } from 'framer-motion';
 import { Routes, Route } from 'react-router-dom';
 import { AuthProvider } from '../../contexts/AuthContext';
 import AdminRoute from '../../components/admin/AdminRoute';
@@ -11,7 +12,7 @@ import AdminInventory from './Inventory';
 
 export default function AdminApp() {
   return (
-    <AuthProvider>
+    <MotionConfig reducedMotion="user"><AuthProvider>
       <Routes>
         <Route index element={<AdminLogin />} />
         <Route path="login" element={<AdminLogin />} />
@@ -23,6 +24,6 @@ export default function AdminApp() {
         <Route path="inventory" element={<AdminRoute><AdminInventory /></AdminRoute>} />
         <Route path="*" element={<NotFound />} />
       </Routes>
-    </AuthProvider>
+    </AuthProvider></MotionConfig>
   );
 }

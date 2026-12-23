@@ -53,6 +53,30 @@ export async function api<T = any>(path: string, opts?: RequestInit): Promise<T>
   return res.json();
 }
 
+// Lectures publiques de la boutique : gardées une minute en mémoire (retour en arrière et
+// changement de page instantanés). L'administration lit toujours des données fraîches.
+const memory = new Map<string, { at: number; data: Promise<unknown> }>();
+
+declare global { interface Window { __early?: Record<string, Promise<Response>> } }
+
+function catalog<T>(path: string): Promise<T> {
+  if (window.location.pathname.startsWith('/admin')) return api<T>(`${path}&fresh=1`);
+  const hit = memory.get(path);
+  if (hit && Date.now() - hit.at < 60_000) return hit.data as Promise<T>;
+  // index.html a déjà lancé la première requête, avant même le chargement de ce code.
+  const early = window.__early?.[path];
+  delete window.__early?.[path];
+  const data = early
+    ? early.then(r => (r.ok ? r.json() as Promise<T> : api<T>(path)), () => api<T>(path))
+    : api<T>(path);
+  memory.set(path, { at: Date.now(), data });
+  data.catch(() => memory.delete(path));
+  return data;
+}
+
+// Stock et prix ont pu changer après une commande.
+export const forgetCatalog = () => memory.clear();
+
 export function jbody(data: unknown) {
   return { body: JSON.stringify(data) };
 }
@@ -76,7 +100,10 @@ export const UsersAPI = {
 
 export const UploadAPI = {
   uploadImage: (fileName: string, fileBase64: string, contentType: string = 'image/jpeg') => 
-    api<{ url: string; path: string }>('/api/upload', { method: 'POST', ...jbody({ fileName, fileBase64, contentType }) })
+    api<{ url: string; path: string }>('/api/upload', { method: 'POST', ...jbody({ fileName, fileBase64, contentType }) }),
+  pendingImages: () => api<{ urls: string[] }>('/api/upload?type=convert'),
+  convertImage: (url: string) =>
+    api<{ url: string; before: number; after: number }>('/api/upload?type=convert', { method: 'POST', ...jbody({ url }) })
 };
 
 // ==========================================
@@ -89,10 +116,10 @@ export const ProductsAPI = {
     const params = new URLSearchParams({ type: 'product' });
     if (filters?.category) params.append('cat', filters.category);
     if (filters?.featured) params.append('featured', 'true');
-    return api<Product[]>(`/api/products?${params.toString()}`);
+    return catalog<Product[]>(`/api/products?${params.toString()}`);
   },
   getProductById: (id: string | number) => 
-    api<{ product: Product; variants: ProductVariant[] }>(`/api/products?type=product&id=${id}`), //[cite: 7]
+    catalog<{ product: Product; variants: ProductVariant[] }>(`/api/products?type=product&id=${id}`), //[cite: 7]
   
   createProduct: (data: Partial<Product>) => 
     api<Product>('/api/products?type=product', { method: 'POST', ...jbody(data) }), //[cite: 7]
@@ -104,7 +131,7 @@ export const ProductsAPI = {
     api<{ ok: boolean }>(`/api/products?type=product&id=${id}`, { method: 'DELETE' }),
 
   // التصنيفات (Categories)[cite: 7]
-  getCategories: () => api<Category[]>('/api/products?type=category'),
+  getCategories: () => catalog<Category[]>('/api/products?type=category'),
   createCategory: (data: Omit<Category, 'id'>) => 
     api<Category>('/api/products?type=category', { method: 'POST', ...jbody(data) }),
 
@@ -133,7 +160,7 @@ export const ProductsAPI = {
 
 export const OrdersAPI = {
   // الولايات (Wilayas)[cite: 7]
-  getWilayas: () => api<Wilaya[]>('/api/orders?type=wilayas'),
+  getWilayas: () => catalog<Wilaya[]>('/api/orders?type=wilayas'),
 
   // البلديات (Communes) — مرتبطة بالولاية المختارة
   getCommunes: (wilayaId: string | number) =>

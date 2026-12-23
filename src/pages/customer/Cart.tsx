@@ -1,6 +1,6 @@
+import { OrdersAPI } from '../../lib/api';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
 import { Plus, Minus, Trash2, ShoppingBag } from 'lucide-react';
 import TopBar from '../../components/customer/TopBar';
 import BottomNav from '../../components/customer/BottomNav';
@@ -17,6 +17,7 @@ export default function Cart() {
   const refresh = () => setItems(getCart());
   
   useEffect(() => {
+    OrdersAPI.getWilayas().catch(() => {}); // prêtes pour l'étape suivante
     const h = () => refresh();
     window.addEventListener('cart-changed', h);
     return () => window.removeEventListener('cart-changed', h);
@@ -38,9 +39,8 @@ export default function Cart() {
         ) : (
           <>
             <div className="space-y-3">
-              <AnimatePresence>
                 {items.map(item => (
-                  <motion.div key={item.key} layout initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, x: -40 }}
+                  <div key={item.key}
                     className="bg-lavender rounded-2xl p-3 flex gap-3 shadow-[0_4px_24px_-8px_rgba(0,0,0,0.08)]">
                     <div className="w-20 h-24 rounded-xl overflow-hidden bg-white shrink-0">
                       {item.image && <Img width={480} src={item.image} alt={item.name} className="w-full h-full object-cover" />}
@@ -63,9 +63,8 @@ export default function Cart() {
                       </div>
                     </div>
                     <button aria-label={`Retirer ${item.name}`} onClick={() => removeItem(item.key)} className="tap p-2 -m-1 text-ink/50 hover:text-rose self-start"><Trash2 size={16} /></button>
-                  </motion.div>
+                  </div>
                 ))}
-              </AnimatePresence>
             </div>
             <div className="mt-5 bg-lavender rounded-2xl p-4 shadow-[0_4px_24px_-8px_rgba(0,0,0,0.08)] space-y-2">
               <div className="flex justify-between text-sm text-ink/70"><span>Sous-total</span><span>{total.toFixed(0)} DA</span></div>

@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
 import { ChevronRight, Heart, Sparkles, Menu, X, ShoppingBag, Receipt } from 'lucide-react';
 import { usePageMeta } from '../../lib/usePageMeta';
 import BottomNav from '../../components/customer/BottomNav';
+import Img from '../../components/customer/Img';
 import ProductCard from '../../components/customer/ProductCard';
 import { ProductGridSkeleton } from '../../components/customer/Skeleton';
 import { ProductsAPI } from '../../lib/api';
@@ -43,7 +43,7 @@ export default function Home() {
       {/* Hero Banner */}
       <section className="relative h-[420px] md:h-[600px] shadow-[0_12px_40px_-8px_rgba(0,0,0,0.18)]">
         <div className="absolute inset-0 overflow-hidden rounded-t-3xl">
-          <img src="/images/hero-campaign.jpg" alt="Laila Shoes" className="absolute inset-0 w-full h-full object-cover object-top" fetchPriority="high" />
+          <img src="/images/hero-campaign.webp" srcSet="/images/hero-campaign-800.webp 800w, /images/hero-campaign.webp 1402w" sizes="100vw" alt="Laila Shoes" className="absolute inset-0 w-full h-full object-cover object-top" fetchPriority="high" />
           <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/30 to-transparent" />
         </div>
 
@@ -65,14 +65,8 @@ export default function Home() {
           </Link>
         </div>
 
-        <AnimatePresence>
           {menuOpen && (
-            <motion.div
-              initial={{ opacity: 0, y: -10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-              transition={{ duration: 0.2 }}
-              className="absolute top-14 inset-x-0 z-30 mx-4 md:max-w-xs rounded-2xl bg-white/95 backdrop-blur-xl shadow-[0_8px_32px_-8px_rgba(0,0,0,0.2)] overflow-hidden"
+            <div className="fade-in absolute top-14 inset-x-0 z-30 mx-4 md:max-w-xs rounded-2xl bg-white/95 backdrop-blur-xl shadow-[0_8px_32px_-8px_rgba(0,0,0,0.2)] overflow-hidden"
             >
               <Link to="/" onClick={() => setMenuOpen(false)} className="flex items-center gap-3 px-5 py-3 text-ink border-b border-bordergray/60">
                 <Sparkles size={18} className="text-gold" /> Accueil
@@ -86,23 +80,18 @@ export default function Home() {
               <Link to="/orders" onClick={() => setMenuOpen(false)} className="flex items-center gap-3 px-5 py-3 text-ink">
                 <Receipt size={18} className="text-gold" /> Commandes
               </Link>
-            </motion.div>
+            </div>
           )}
-        </AnimatePresence>
 
         <div className="absolute left-6 md:left-[max(1.25rem,calc(50%-35rem))] top-[42%] md:top-[70%] z-10 text-left max-w-[190px]">
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8 }}
-          >
+          <div>
             <h1 className="sr-only">Laila Shoes — chaussures et sacs pour femme</h1>
             <Link to="/shop"
                 className="tap inline-block bg-white/85 backdrop-blur-md text-ink border border-gold/50 px-7 py-3 rounded-full text-sm font-semibold tracking-wide shadow-xl hover:bg-white transition-colors"
               >
                 Découvrir
             </Link>
-          </motion.div>
+          </div>
         </div>
       </section>
 
@@ -110,16 +99,11 @@ export default function Home() {
         {/* Category Cards */}
         <section className="-mt-8 relative z-10">
           <div className="grid grid-cols-2 gap-3 md:gap-6 md:max-w-2xl md:mx-auto">
-            {categories.map((c, i) => (
-              <motion.div
-                key={c.id}
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: i * 0.1 }}
-              >
+            {categories.map(c => (
+              <div key={c.id}>
                 <Link to={`/shop/${c.slug}`}>
                   <div className="relative aspect-[4/5] rounded-2xl overflow-hidden shadow-[0_8px_28px_-8px_rgba(0,0,0,0.2)] group">
-                    <img src={c.image} alt={c.name} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" />
+                    <Img width={480} loading="eager" src={c.image} alt={c.name} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
                     <div className="absolute bottom-0 left-0 right-0 p-4">
                       <h3 className="font-serif text-white text-lg leading-tight">{c.name}</h3>
@@ -127,7 +111,7 @@ export default function Home() {
                     </div>
                   </div>
                 </Link>
-              </motion.div>
+              </div>
             ))}
           </div>
         </section>
@@ -142,7 +126,7 @@ export default function Home() {
               </Link>
             </div>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-5">
-              {selection.map((p, i) => <ProductCard key={p.id} product={p} index={i} />)}
+              {selection.map(p => <ProductCard key={p.id} product={p} />)}
             </div>
           </section>
         )}
@@ -159,7 +143,7 @@ export default function Home() {
             <p className="text-sm text-ink/40 text-center py-12">Aucun produit pour le moment</p>
           ) : (
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-5">
-              {coupsDeCoeur.map((p, i) => <ProductCard key={p.id} product={p} index={i} />)}
+              {coupsDeCoeur.map(p => <ProductCard key={p.id} product={p} />)}
             </div>
           )}
         </section>}
