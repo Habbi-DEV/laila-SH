@@ -14,16 +14,26 @@ export function isFakeTracking(orderId, tracking) {
   return new RegExp(`^YLND${Number(orderId)}\\d{6}$`).test(String(tracking || ''));
 }
 
+// Le bouton « Copier » de ZR Express donne tout un texte :
+// { "secretKey": "…", "tenantId": "…", "createdAt": "…" }. On accepte ce texte ou la clé seule.
+function readKey() {
+  const raw = process.env.ZR_API_KEY || '';
+  const field = name => raw.match(new RegExp(`${name}\\W+([\\w-]+)`, 'i'))?.[1];
+  return {
+    key: field('secretKey') || raw.replace(/[\s\u200b-\u200f\u2060\ufeff"'“”]/g, ''),
+    tenant: process.env.ZR_TENANT_ID?.trim() || field('tenantId'),
+  };
+}
+
 function apiKey() {
-  // Un copier-coller depuis un téléphone ajoute parfois des espaces ou des caractères invisibles.
-  const key = (process.env.ZR_API_KEY || '').replace(/[\s\u200b-\u200f\u2060\ufeff]/g, '');
+  const { key } = readKey();
   if (!key) throw new HttpError(503, 'ZR Express n’est pas configuré (ZR_API_KEY dans Vercel). Aucun colis créé.');
   if (!/^[!-~]+$/.test(key)) throw new HttpError(503, 'La clé ZR_API_KEY contient des caractères impossibles : elle a été mal copiée. Copiez de nouveau le jeton complet dans Vercel, puis redéployez.');
   return key;
 }
 
 // Le profil donne l'identifiant du compte : ZR_TENANT_ID n'est utile qu'avec plusieurs comptes.
-const getTenant = () => process.env.ZR_TENANT_ID?.trim() || cached('tenant', async () => {
+const getTenant = () => readKey().tenant || cached('tenant', async () => {
   const { memberships } = await call('GET', '/users/profile', null, false);
   const active = (memberships || []).filter(m => m.tenantId && m.isActive !== false);
   const found = active.length === 1 ? active[0] : active.find(m => m.isDefault);
@@ -44,7 +54,7 @@ async function call(method, path, body, withTenant = true) {
       : `Connexion à ZR Express impossible (${path}${err.cause?.code ? `, ${err.cause.code}` : ''}). Réessayez dans un instant.`);
   }
   // Ces deux refus arrivent sans explication dans la réponse.
-  if (res.status === 401) throw new HttpError(502, 'ZR Express refuse la clé : elle est fausse ou expirée. Créez un nouveau token (API Rest > Token API) et remplacez ZR_API_KEY dans Vercel.');
+  if (res.status === 401) throw new HttpError(502, `ZR Express refuse la clé qui finit par « ${apiKey().slice(-4)} » (${apiKey().length} caractères). Comparez cette fin avec la colonne « Indice » dans API Rest > Jetons API : si elle n’y est pas, créez un jeton et remplacez ZR_API_KEY dans Vercel.`);
   let data = null;
   try { data = JSON.parse(text); } catch { /* réponse non JSON */ }
   if (res.status === 403 && !data?.detail) throw new HttpError(502, 'ZR Express refuse l’accès : votre compte n’a pas les droits nécessaires (supplier-admin), ou ZR_TENANT_ID est faux dans Vercel.');
