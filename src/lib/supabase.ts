@@ -9,6 +9,9 @@ if (!supabaseUrl || !supabaseAnonKey) {
   throw new Error("Missing Supabase environment variables");
 }
 
+// Lu avant createClient, qui efface ensuite l'adresse.
+export const openedFromRecovery = /[#&]type=recovery(&|$)/.test(window.location.hash);
+
 const supabase = createClient(supabaseUrl, supabaseAnonKey);
 
 export default supabase;

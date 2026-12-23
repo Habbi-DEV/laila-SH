@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, Package, Plus, ShoppingBag, Store, Boxes, LogOut, Bell, X, Menu, Globe } from 'lucide-react';
+import { LayoutDashboard, Package, Plus, ShoppingBag, Store, Boxes, LogOut, Bell, X, Menu, Globe, KeyRound } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useAuth } from '../../contexts/AuthContext';
 import supabase from '../../lib/supabase';
@@ -11,6 +11,7 @@ const NAV = [
   { to: '/admin/products/new', label: 'Ajouter un produit', icon: Plus },
   { to: '/admin/inventory', label: 'Stock', icon: Boxes },
   { to: '/admin/orders', label: 'Commandes', icon: ShoppingBag },
+  { to: '/admin/account', label: 'Mot de passe', icon: KeyRound },
 ];
 
 // Barre mobile (bas d'écran) — sous-ensemble des 5 actions principales,

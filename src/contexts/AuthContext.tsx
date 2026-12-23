@@ -8,11 +8,14 @@ interface AuthCtx {
   loading: boolean;
   signIn: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
+  requestReset: (email: string) => Promise<void>;
+  changePassword: (next: string, current?: string) => Promise<boolean>;
 }
 
 const AuthContext = createContext<AuthCtx>({
   user: null, loading: true,
   signIn: async () => {}, signOut: async () => {},
+  requestReset: async () => {}, changePassword: async () => false,
 });
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -38,7 +41,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = async () => { await supabase.auth.signOut(); };
 
-  return <AuthContext.Provider value={{ user, loading, signIn, signOut }}>{children}</AuthContext.Provider>;
+  const requestReset = async (email: string) => {
+    const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/admin/reset-password` });
+    if (error) throw error;
+  };
+
+  // Renvoie true si les autres appareils ont bien été déconnectés.
+  const changePassword = async (next: string, current?: string) => {
+    if (current !== undefined) await signIn(user?.email || '', current);
+    const { error } = await supabase.auth.updateUser({ password: next });
+    if (error) throw error;
+    const { error: serr } = await supabase.auth.signOut({ scope: 'others' });
+    return !serr;
+  };
+
+  return <AuthContext.Provider value={{ user, loading, signIn, signOut, requestReset, changePassword }}>{children}</AuthContext.Provider>;
 }
 
 export const useAuth = () => useContext(AuthContext);
