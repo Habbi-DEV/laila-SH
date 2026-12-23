@@ -1,31 +1,31 @@
 import { Link, useLocation } from 'react-router-dom';
-import { Home, Store, ShoppingBag, Receipt } from 'lucide-react';
+import { useLang } from '../../lib/i18n';
 import { useCartCount } from '../../lib/useCartCount';
-
-const tabs = [
-  { to: '/', label: 'Accueil', icon: Home },
-  { to: '/shop', label: 'Boutique', icon: Store },
-  { to: '/cart', label: 'Panier', icon: ShoppingBag, badge: true },
-  { to: '/orders', label: 'Commandes', icon: Receipt },
-];
+import { CartIcon, HeartIcon, HomeIcon, ReceiptIcon, StoreIcon } from './ProductIcons';
 
 export default function BottomNav() {
   const loc = useLocation();
   const count = useCartCount();
+  const { t, lang, dir } = useLang();
+  const tabs = [
+    { to: '/', label: t('Accueil', 'الرئيسية'), icon: <HomeIcon /> },
+    { to: '/shop', label: t('Boutique', 'المتجر'), icon: <StoreIcon /> },
+    { to: '/favorites', label: t('Favoris', 'المفضلة'), icon: <HeartIcon on /> },
+    { to: '/cart', label: t('Panier', 'السلة'), icon: <CartIcon />, badge: true },
+    { to: '/orders', label: t('Commandes', 'طلباتي'), icon: <ReceiptIcon /> },
+  ];
   return (
-    <nav aria-label="Navigation principale" className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/90 backdrop-blur-xl border-t border-bordergray pb-[env(safe-area-inset-bottom)]">
-      <div className="max-w-md mx-auto h-16 grid grid-cols-4">
-        {tabs.map(({ to, label, icon: Icon, badge }) => {
+    <nav aria-label={t('Navigation principale', 'القائمة الرئيسية')} lang={lang} dir={dir} className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-[#F6F2FC] pb-[env(safe-area-inset-bottom)]">
+      <div className="max-w-md mx-auto h-[68px] px-2 grid grid-cols-5">
+        {tabs.map(({ to, label, icon, badge }) => {
           const active = to === '/' ? loc.pathname === '/' : loc.pathname.startsWith(to);
           return (
-            <Link key={to} to={to} className="tap flex flex-col items-center justify-center gap-0.5">
-              <div className="relative">
-                <Icon size={21} className={active ? 'text-burgundy' : 'text-ink/60'} strokeWidth={active ? 2 : 1.6} />
-                {badge && count > 0 && (
-                  <span className="absolute -top-1.5 -right-2 min-w-[15px] h-[15px] px-1 rounded-full bg-burgundy text-white text-[9px] font-semibold flex items-center justify-center">{count}</span>
-                )}
-              </div>
-              <span className={`text-[10px] tracking-wide ${active ? 'text-burgundy font-medium' : 'text-ink/60'}`}>{label}</span>
+            <Link key={to} to={to} aria-current={active ? 'page' : undefined} className={`tap flex flex-col items-center justify-center gap-1 ${active ? 'text-burgundy' : 'text-[#6A6580]'}`}>
+              <span className="relative">
+                {icon}
+                {badge && count > 0 && <span className="absolute -top-1.5 -right-2.5 min-w-[17px] h-[17px] px-1 rounded-full bg-burgundy text-white text-[11px] font-bold flex items-center justify-center ring-2 ring-[#F6F2FC]">{count}</span>}
+              </span>
+              <span className={`text-[12px] leading-4 ${active ? 'font-bold' : 'font-medium'}`}>{label}</span>
             </Link>
           );
         })}

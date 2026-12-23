@@ -1,10 +1,12 @@
 import { useRef, useState } from 'react';
+import { useLang } from '../../lib/i18n';
 import Img from './Img';
 
 const GAP = 8; // gap-2
 
 // Photos à faire glisser (défilement natif). À monter avec une `key` par couleur pour repartir de la première.
 export default function PhotoCarousel({ images, name }: { images: string[]; name: string }) {
+  const { t } = useLang();
   const track = useRef<HTMLDivElement>(null);
   const [idx, setIdx] = useState(0);
   const go = (i: number) => track.current?.scrollTo({ left: i * (track.current.clientWidth + GAP), behavior: 'smooth' });
@@ -25,7 +27,7 @@ export default function PhotoCarousel({ images, name }: { images: string[]; name
         {images.length > 1 && (
           <div className="md:hidden absolute bottom-[57px] left-1/2 -translate-x-1/2 flex items-center gap-[3px]">
             {images.map((_, i) => (
-              <button key={i} aria-label={`الصورة ${i + 1}`} aria-current={i === idx} onClick={() => go(i)}
+              <button key={i} aria-label={t(`Photo ${i + 1}`, `الصورة ${i + 1}`)} aria-current={i === idx} onClick={() => go(i)}
                 className={`relative h-[10px] rounded-full transition-all after:absolute after:-inset-y-4 after:-inset-x-0.5 ${i === idx ? 'w-6 bg-burgundy' : 'w-[10px] bg-white/75'}`} />
             ))}
           </div>
@@ -34,7 +36,7 @@ export default function PhotoCarousel({ images, name }: { images: string[]; name
       {images.length > 1 && (
         <div className="hidden md:flex gap-2 mt-3 flex-wrap">
           {images.map((src, i) => (
-            <button key={i} aria-label={`الصورة ${i + 1}`} aria-current={i === idx} onClick={() => go(i)}
+            <button key={i} aria-label={t(`Photo ${i + 1}`, `الصورة ${i + 1}`)} aria-current={i === idx} onClick={() => go(i)}
               className={`tap w-18 aspect-square rounded-xl overflow-hidden border-2 ${i === idx ? 'border-burgundy' : 'border-transparent'}`}>
               <Img width={128} src={src} className="w-full h-full object-cover" />
             </button>

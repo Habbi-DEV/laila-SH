@@ -44,14 +44,23 @@ body {
 
 h1,h2,h3,h4 { font-family: var(--font-serif); letter-spacing: -0.01em; }
 
-/* Parcours d'achat en arabe : police du système, lettres toujours liées */
-[lang="ar"], [lang="ar"] * { letter-spacing: 0; }
-[lang="ar"] :is(h1,h2,h3,h4):not([lang="fr"]) { font-family: var(--font-sans); }
+/* Boutique : Archivo pour le latin et les chiffres, Cairo pour l'arabe, violet vif (l'administration garde l'ancien thème) */
+.store {
+  --font-sans: 'Archivo', 'Cairo', ui-sans-serif, system-ui, sans-serif; --font-serif: var(--font-sans);
+  --color-burgundy: #5029BC; --color-lavender: #F4F2FD; --color-bordergray: #E6E1F3; --color-ink: #000;
+  font-family: var(--font-sans); color: #000;
+}
+.store :is(h1,h2,h3) { letter-spacing: normal; }
+.store-main { background: linear-gradient(90deg, #5029BC, #855BD4); color: #fff; }
+.tight { letter-spacing: -0.03em; }
 
-/* Page produit : Archivo pour le latin et les chiffres, Cairo pour l'arabe, violet plus vif */
-.pdp { --font-sans: 'Archivo', 'Cairo', ui-sans-serif, system-ui, sans-serif; --font-serif: var(--font-sans); --color-burgundy: #5029BC; --color-lavender: #F4F2FD; font-family: var(--font-sans); color: #000; }
-.pdp-main { background: linear-gradient(90deg, #5029BC, #855BD4); color: #fff; }
-.pdp-tight { letter-spacing: -0.03em; }
+/* Cartes produit : elles gardent leur apparence d'origine */
+.store .classic {
+  --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif; --font-serif: 'Playfair Display', ui-serif, Georgia, serif;
+  --color-burgundy: #4C2A85; --color-lavender: #EFEDFB; --color-bordergray: #E7E2D8; --color-ink: #1A1A1A;
+  font-family: var(--font-sans); color: var(--color-ink);
+}
+.store .classic h3 { letter-spacing: -0.01em; }
 
 /* Luxury scrollbar - thin */
 ::-webkit-scrollbar { width: 6px; height: 6px; }

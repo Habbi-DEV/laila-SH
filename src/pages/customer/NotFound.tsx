@@ -1,19 +1,16 @@
 import { Link } from 'react-router-dom';
-import TopBar from '../../components/customer/TopBar';
-import BottomNav from '../../components/customer/BottomNav';
+import Page, { Empty } from '../../components/customer/Page';
+import { useLang } from '../../lib/i18n';
 import { usePageMeta } from '../../lib/usePageMeta';
 
 export default function NotFound() {
-  usePageMeta('Page introuvable');
+  const { t } = useLang();
+  usePageMeta(t('Page introuvable', 'الصفحة غير موجودة'));
   return (
-    <div className="min-h-screen bg-ivory">
-      <TopBar />
-      <main className="max-w-md mx-auto px-5 py-28 text-center">
-        <h1 className="font-serif text-2xl">Page introuvable</h1>
-        <p className="text-sm text-ink/60 mt-2">Ce lien n’existe pas ou n’est plus disponible.</p>
-        <Link to="/shop" className="tap inline-block mt-6 bg-burgundy text-white text-sm px-6 py-3 rounded-xl">Voir la boutique</Link>
-      </main>
-      <BottomNav />
-    </div>
+    <Page>
+      <h1 className="pt-10 text-center text-[24px] font-bold -mb-16">{t('Page introuvable', 'الصفحة غير موجودة')}</h1>
+      <Empty text={t('Ce lien n’existe pas ou n’est plus disponible.', 'هذا الرابط غير صحيح أو لم يعد متوفرًا.')}
+        action={<Link to="/shop" className="tap store-main h-12 px-7 rounded-full text-[16px] font-semibold flex items-center">{t('Voir la boutique', 'تصفّح المتجر')}</Link>} />
+    </Page>
   );
 }
