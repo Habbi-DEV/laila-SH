@@ -1,6 +1,9 @@
 const MAX_SIDE = 1600;
+const WEBP_QUALITY = 0.75;
 
-// Réduit la photo avant l'envoi : boutique plus rapide, et sous la limite de 4,5 Mo de Vercel.
+// Réduit la photo et la convertit en WebP avant l'envoi : boutique plus rapide, et sous la
+// limite de 4,5 Mo de Vercel. Safari ne sait pas créer de WebP : il envoie un JPEG de bonne
+// qualité, que le serveur convertit (api/upload.js).
 export async function compressImage(file: File): Promise<{ base64: string; type: string }> {
   let bitmap: ImageBitmap;
   try {
@@ -17,6 +20,8 @@ export async function compressImage(file: File): Promise<{ base64: string; type:
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   bitmap.close();
-  const [head, base64] = canvas.toDataURL('image/jpeg', 0.85).split(',');
+  let url = canvas.toDataURL('image/webp', WEBP_QUALITY);
+  if (!url.startsWith('data:image/webp')) url = canvas.toDataURL('image/jpeg', 0.92);
+  const [head, base64] = url.split(',');
   return { base64, type: head.slice(5, head.indexOf(';')) };
 }
