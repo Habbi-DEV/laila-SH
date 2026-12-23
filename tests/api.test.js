@@ -54,7 +54,7 @@ test('un compte inscrit mais non admin est refusé partout', async () => {
 });
 
 test('téléphone', () => {
-  for (const p of ['0550123456', '+213 550 12 34 56', '00213550123456', '05.50.12.34.56', '+2130550123456']) assert.equal(normalizePhone(p), '0550123456', p);
+  for (const p of ['0550123456', '+213 550 12 34 56', '00213550123456', '05.50.12.34.56', '+2130550123456', '٠٥٥٠ ١٢ ٣٤ ٥٦']) assert.equal(normalizePhone(p), '0550123456', p);
   for (const p of ['12345678', '0250123456', '055012345', '', null]) assert.equal(normalizePhone(p), null);
 });
 
@@ -109,8 +109,9 @@ test('échec en base : ni commande ni stock perdus, erreur non détaillée', asy
   assert.equal(stock(), 5);
 });
 
-test('adresse facultative en stopdesk, commune vérifiée', async () => {
-  assert.equal((await place({ address: '' })).code, 400);
+test('adresse facultative, commune vérifiée', async () => {
+  assert.equal((await place({ address: '' })).code, 201);
+  assert.match(db.orders[0].address, /\(adresse à confirmer\)$/);
   assert.equal((await place({ commune_id: 2 })).code, 400);
   const r = await place({ address: '', delivery_type: 'desk' });
   assert.equal(r.body.total, 5000);
@@ -339,4 +340,13 @@ test('chiffre d’affaires : commandes livrées seulement', async () => {
   const { body } = await call(system, 'GET', { type: 'stats' });
   assert.equal(body.revenue, 5100);
   assert.equal(body.weekly_sales.at(-1).count, 1);
+});
+
+test('adresse non donnée : la mention « à confirmer » n’est pas envoyée à ZR Express', async t => {
+  const zr = connectZr(t);
+  const { body } = await place({ address: '' });
+  state.user = ADMIN;
+  assert.equal((await ship(body.id)).code, 200);
+  assert.ok(!JSON.stringify(zr.parcels[0]).includes('confirmer'));
+  assert.equal(zr.parcels[0].deliveryAddress.street, db.orders[0].city);
 });

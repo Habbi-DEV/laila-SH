@@ -5,6 +5,6 @@ import { useLocation, useNavigationType } from 'react-router-dom';
 export default function ScrollToTop() {
   const { pathname } = useLocation();
   const type = useNavigationType();
-  useEffect(() => { if (type === 'PUSH') window.scrollTo(0, 0); }, [pathname, type]);
+  useEffect(() => { if (type !== 'POP') window.scrollTo(0, 0); }, [pathname, type]);
   return null;
 }

@@ -11,7 +11,7 @@ export default function ProductCard({ product, priority = false }: { product: Ca
   // Dès que le doigt ou la souris touche la carte, la fiche commence à charger.
   const prefetch = () => { ProductsAPI.getProductById(product.id).catch(() => {}); };
   return (
-    <Link to={`/product/${product.id}`} onPointerEnter={prefetch} onFocus={prefetch} className="block">
+    <Link to={`/product/${product.id}`} onPointerEnter={prefetch} onFocus={prefetch} dir="ltr" lang="fr" className="classic block">
       <div className="group">
         <div className="rounded-2xl overflow-hidden bg-lavender shadow-[0_4px_24px_-8px_rgba(0,0,0,0.08)]">
           <div className="relative aspect-[4/5] bg-white">

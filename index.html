@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#4C2A85" />
+    <meta name="theme-color" content="#5029BC" />
     <title>Laila Shoes — Chaussures et sacs pour femme en Algérie</title>
     <meta name="description" content="Escarpins, sandales, bottines et sacs pour femme. Livraison à domicile ou en bureau, paiement à la livraison." />
     <meta property="og:type" content="website" />
@@ -12,8 +12,7 @@
     <meta property="og:title" content="Laila Shoes — Chaussures et sacs pour femme" />
     <meta property="og:description" content="Livraison à domicile ou en bureau, paiement à la livraison." />
     <meta property="og:image" content="https://laila-sh-v86w.vercel.app/images/hero-campaign.jpg" />
-    <link rel="preload" href="/fonts/inter.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href="/fonts/playfair.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin />
     <script>
       // Lance les données et la grande photo sans attendre le JavaScript (repris dans src/lib/api.ts)
       (function (p) {
@@ -21,7 +20,7 @@
         var api = '/api/products?type=';
         var urls = id ? [api + 'product&id=' + id[1]]
           : p === '/' ? [api + 'product', api + 'category']
-          : p.indexOf('/shop') === 0 ? [api + 'product'] : [];
+          : p.indexOf('/shop') === 0 || p === '/favorites' ? [api + 'product'] : [];
         window.__early = {};
         urls.forEach(function (url) {
           window.__early[url] = fetch(url);
@@ -30,7 +29,7 @@
         if (p === '/') {
           var l = document.createElement('link');
           l.rel = 'preload'; l.as = 'image'; l.fetchPriority = 'high';
-          l.imageSrcset = '/images/hero-campaign-800.webp 800w, /images/hero-campaign.webp 1402w';
+          l.imageSrcset = '/images/hero-800.webp 800w, /images/hero.webp 1402w';
           l.imageSizes = '100vw';
           document.head.appendChild(l);
         }

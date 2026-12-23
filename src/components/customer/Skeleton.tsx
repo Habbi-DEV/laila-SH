@@ -45,43 +45,16 @@ export function OrderListSkeleton({ count = 4 }: { count?: number }) {
 
 export function ProductDetailSkeleton() {
   return (
-    <div>
-      <div className="px-4 pt-3 flex gap-3">
-        <div className="flex-1 aspect-[4/5] rounded-2xl overflow-hidden border border-black shadow-lg">
-          <div className="w-full h-full shimmer" />
+    <div className="md:grid md:grid-cols-2 md:gap-8">
+      <div className="h-[min(calc(82.8vw+42px),56svh)] md:h-auto md:aspect-[4/5] md:rounded-3xl shimmer" />
+      <div className="relative -mt-[42px] md:mt-0 rounded-t-[42px] md:rounded-3xl bg-white px-5 pt-6 md:p-7 space-y-5">
+        <div className="h-6 w-3/5 rounded-full shimmer" />
+        <div className="h-8 w-2/5 rounded-full shimmer" />
+        <div className="grid grid-cols-4 gap-2">
+          {Array.from({ length: 4 }).map((_, i) => <div key={i} className="h-13 rounded-2xl shimmer" />)}
         </div>
-        <div className="flex flex-col gap-2 w-16">
-          <div className="w-16 aspect-square rounded-xl shimmer" />
-          <div className="w-16 aspect-square rounded-xl shimmer" />
-          <div className="w-16 aspect-square rounded-xl shimmer" />
-        </div>
-      </div>
-      <div className="px-5 pt-5 space-y-5">
-        <div className="space-y-2">
-          <div className="h-2.5 w-16 rounded-full shimmer" />
-          <div className="flex items-baseline justify-between gap-3">
-            <div className="h-5 w-2/5 rounded-full shimmer" />
-            <div className="h-5 w-1/5 rounded-full shimmer" />
-          </div>
-        </div>
-        <div className="space-y-2">
-          <div className="h-3 w-24 rounded-full shimmer" />
-          <div className="flex gap-2">
-            <div className="w-[22px] h-[22px] rounded-full shimmer" />
-            <div className="w-[22px] h-[22px] rounded-full shimmer" />
-            <div className="w-[22px] h-[22px] rounded-full shimmer" />
-          </div>
-        </div>
-        <div className="space-y-2">
-          <div className="h-3 w-16 rounded-full shimmer" />
-          <div className="grid grid-cols-6 gap-2">
-            {Array.from({ length: 6 }).map((_, i) => <div key={i} className="h-11 rounded-xl shimmer" />)}
-          </div>
-        </div>
-        <div className="space-y-2">
-          <div className="h-3 w-20 rounded-full shimmer" />
-          <div className="h-3 w-full rounded-full shimmer" />
-          <div className="h-3 w-5/6 rounded-full shimmer" />
+        <div className="grid grid-cols-3 gap-2">
+          {Array.from({ length: 3 }).map((_, i) => <div key={i} className="h-24 rounded-2xl shimmer" />)}
         </div>
       </div>
     </div>

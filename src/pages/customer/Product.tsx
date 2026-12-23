@@ -1,32 +1,67 @@
 import { useEffect, useState, useRef } from 'react';
 import { useParams } from 'react-router-dom';
-import { Check, ShoppingBag, Share2 } from 'lucide-react';
+import { Check, Share2, ShoppingBag } from 'lucide-react';
 import TopBar from '../../components/customer/TopBar';
 import Img from '../../components/customer/Img';
+import PhotoCarousel from '../../components/customer/PhotoCarousel';
+import ProductHeader from '../../components/customer/ProductHeader';
+import { CartIcon, HeartIcon, TagIcon } from '../../components/customer/ProductIcons';
+import QtyPill from '../../components/customer/QtyPill';
+import TrustBoxes from '../../components/customer/TrustBoxes';
+import SizeGuide from '../../components/customer/SizeGuide';
+import OrderForm from '../../components/customer/OrderForm';
 import WhatsAppButton from '../../components/customer/WhatsAppButton';
 import { usePageMeta } from '../../lib/usePageMeta';
 import { ProductDetailSkeleton } from '../../components/customer/Skeleton';
 import { ProductsAPI } from '../../lib/api';
-import { addToCart, effectivePrice } from '../../lib/cart';
-import type { Product, ProductVariant } from '../../lib/types';
+import { addToCart, effectivePrice, maxQtyOf } from '../../lib/cart';
+import { toggleFavorite, useFavorites } from '../../lib/favorites';
+import { categoryAr, tr, useLang } from '../../lib/i18n';
+import { catalogError } from '../../lib/orderError';
+import { isEu, sizeLabel } from '../../lib/sizes';
+import type { CartItem, Product, ProductVariant } from '../../lib/types';
 
 export default function ProductPage() {
   const { id } = useParams();
+  const { t, lang, dir } = useLang();
   const [product, setProduct] = useState<Product | null>(null);
   const [variants, setVariants] = useState<ProductVariant[]>([]);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState('');
+  const [sizeMissing, setSizeMissing] = useState(false);
   const [selVariant, setSelVariant] = useState(0);
   const [selSize, setSelSize] = useState<string | null>(null);
-  const [imgIdx, setImgIdx] = useState(0);
   const [added, setAdded] = useState(false);
   const [shared, setShared] = useState(false);
   usePageMeta(product?.name, product?.description);
   const sizeRef = useRef<HTMLDivElement>(null);
+  const formRef = useRef<HTMLDivElement>(null);
+  const photoRef = useRef<HTMLDivElement>(null);
+  const [formVisible, setFormVisible] = useState(false);
+  const [photoVisible, setPhotoVisible] = useState(true);
+  const [fullText, setFullText] = useState(false);
+  const [qty, setQty] = useState(1);
+  const favorite = useFavorites().includes(Number(id));
+  const [newPrice, setNewPrice] = useState<number | null>(null); // prix changé pendant la commande
+
+  // Le formulaire a son propre bouton : la barre du bas s'efface quand il est à l'écran.
+  useEffect(() => {
+    if (!formRef.current) return;
+    const o = new IntersectionObserver(([e]) => setFormVisible(e.isIntersecting), { rootMargin: '0px 0px -30% 0px' });
+    o.observe(formRef.current);
+    return () => o.disconnect();
+  }, [product]);
+
+  useEffect(() => {
+    if (!photoRef.current) return;
+    const o = new IntersectionObserver(([e]) => setPhotoVisible(e.isIntersecting), { rootMargin: '-90px 0px 0px 0px' });
+    o.observe(photoRef.current);
+    return () => o.disconnect();
+  }, [product]);
 
   useEffect(() => {
     if (!id) return;
-    setLoading(true); setErr(''); setProduct(null);
+    setLoading(true); setErr(''); setProduct(null); setNewPrice(null); setFullText(false);
     ProductsAPI.getProductById(id)
       .then(d => {
         setProduct(d.product);
@@ -34,37 +69,56 @@ export default function ProductPage() {
         const di = (d.variants || []).findIndex((v: ProductVariant) => v.is_default);
         setSelVariant(di >= 0 ? di : 0);
       })
-      .catch(e => setErr(e.message))
+      .catch(e => setErr(catalogError(e)))
       .finally(() => setLoading(false));
   }, [id]);
 
   // Une taille unique (sacs) est choisie d'office.
   useEffect(() => {
-    setImgIdx(0);
+    setQty(1);
     const sizes = variants[selVariant]?.sizes || [];
     setSelSize(sizes.length === 1 && Number(sizes[0].stock) > 0 ? sizes[0].size : null);
   }, [selVariant, variants]);
 
   const variant = variants[selVariant];
   const images = variant?.images || [];
-  const final = product ? effectivePrice(Number(product.price), Number(product.discount || 0)) : 0;
+  const final = newPrice ?? (product ? effectivePrice(Number(product.price), Number(product.discount || 0)) : 0);
   const totalStock = variant?.sizes?.reduce((s, x) => s + Number(x.stock || 0), 0) || 0;
 
-  const handleAdd = () => {
-    if (!product || !variant) return;
-    if (!selSize) {
-      setErr('Veuillez choisir une taille');
-      sizeRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      return;
-    }
-    const ok = addToCart({
+  const askSize = () => {
+    setSizeMissing(true);
+    sizeRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
+
+  const item: CartItem | null = product && variant && selSize ? {
       key: `${product.id}-${variant.id}-${selSize}`,
       productId: product.id, variantId: variant.id,
       name: product.name, colorName: variant.color_name, colorHex: variant.color_hex,
-      size: selSize, qty: 1, price: final, image: images[0] || '',
+      size: selSize, qty, price: final, image: images[0] || '',
       maxQty: Number(variant.sizes.find(s => s.size === selSize)?.stock || 0),
-    });
-    if (!ok) { setErr('Vous avez déjà la quantité maximale de cet article dans votre panier'); return; }
+  } : null;
+
+  const more = () => {
+    if (!item) return askSize();
+    if (qty < maxQtyOf(item)) setQty(qty + 1);
+    else setErr(tr('Vous avez atteint la quantité disponible dans cette taille', 'وصلت إلى أقصى كمية متوفرة من هذا المقاس'));
+  };
+  const less = () => { setErr(''); setQty(Math.max(1, qty - 1)); };
+
+  const handleOrder = () => {
+    if (!item) return askSize();
+    formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  // Stock changé pendant la commande : on relit les tailles disponibles.
+  const handleRefused = (prices?: Record<string, number>) => {
+    if (prices && item && item.key in prices) setNewPrice(prices[item.key]);
+    else if (id) ProductsAPI.getProductById(id).then(d => setVariants(d.variants || [])).catch(() => {});
+  };
+
+  const handleAdd = () => {
+    if (!item) return askSize();
+    if (!addToCart(item)) { setErr(tr('Vous avez atteint la quantité disponible dans cette taille', 'وصلت إلى أقصى كمية متوفرة من هذا المقاس')); return; }
     setAdded(true); setErr('');
     setTimeout(() => setAdded(false), 1800);
   };
@@ -84,126 +138,135 @@ export default function ProductPage() {
     }
   };
 
-  if (loading) return (<div className="min-h-screen bg-ivory"><TopBar showBack /><main className="max-w-md mx-auto pb-32"><ProductDetailSkeleton /></main></div>);
-  if (err && !product) return (<div className="min-h-screen bg-ivory"><TopBar showBack /><p className="text-center text-ink/70 py-32 px-5">{err}</p></div>);
+  if (loading) return (<div className="store min-h-screen bg-white"><div className="hidden md:block"><TopBar showBack /></div><main className="max-w-md md:max-w-5xl mx-auto pb-32 md:px-6 md:pt-6"><ProductDetailSkeleton /></main></div>);
+  if (err && !product) return (<div className="store min-h-screen bg-white"><TopBar showBack /><p lang={lang} dir={dir} className="text-center text-[16px] text-[#444] py-32 px-5">{err}</p></div>);
   if (!product) return null;
 
-  return (
-    <div className="min-h-screen bg-ivory">
-      <TopBar showBack />
-      <main className="max-w-md md:max-w-5xl mx-auto pb-32 md:grid md:grid-cols-2 md:gap-8 md:pt-6">
-        <div>
-        <div className="px-4 pt-3 flex gap-3">
-          <div className="flex-1 aspect-[4/5] rounded-2xl overflow-hidden shadow-[0_8px_28px_-8px_rgba(0,0,0,0.18)] bg-lavender">
-            {images.length ? (
-              <Img width={960} loading="eager" fetchPriority="high" src={images[imgIdx]} alt={`${product.name} ${imgIdx + 1}`} className="w-full h-full object-cover" />
-            ) : (
-              <div className="w-full h-full shimmer" />
-            )}
-          </div>
-          {images.length > 1 && (
-            <div className="flex flex-col gap-2 w-16 overflow-y-auto no-scrollbar">
-              {images.map((src, i) => (
-                <button
-                  key={i}
-                  onClick={() => setImgIdx(i)}
-                  className={`tap w-16 aspect-square rounded-xl overflow-hidden border shrink-0 transition-all ${i === imgIdx ? 'border-2 border-gold' : 'border-bordergray'}`}
-                >
-                  <Img width={128} src={src} alt={`${product.name} miniature ${i + 1}`} className="w-full h-full object-cover" />
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
+  const oldPrice = Number(product.price);
+  const longText = (product.description || '').length > 140 || (product.description || '').split('\n').length > 3;
 
-        <div className="px-5 pt-3 flex items-center justify-between">
-          <div className="flex gap-1.5">
-            {images.map((_, i) => (
-              <span key={i} className={`h-1.5 rounded-full transition-all ${i === imgIdx ? 'w-5 bg-burgundy' : 'w-1.5 bg-ink/25'}`} />
-            ))}
-          </div>
-          <button aria-label="Partager" onClick={handleShare} className="tap w-11 h-11 rounded-full bg-white flex items-center justify-center shadow-[0_4px_16px_-4px_rgba(0,0,0,0.15)]">
-            <Share2 size={16} />
+  const favoriteButton = () => toggleFavorite(product.id);
+  const euSizes = (variant?.sizes || []).map(x => x.size).filter(isEu);
+  const label = 'text-[14px] font-bold text-[#555]';
+
+  return (
+    <div className="store min-h-screen bg-white md:bg-[#FAF9FE]">
+      <div className="hidden md:block"><TopBar showBack /></div>
+      <ProductHeader name={product.name} solid={!photoVisible} favorite={favorite} onFavorite={favoriteButton} />
+
+      <main className="max-w-md md:max-w-5xl mx-auto pb-32 md:px-6 md:pt-6 md:grid md:grid-cols-2 md:gap-8 md:items-start">
+        <div ref={photoRef} className="relative md:sticky md:top-20">
+          <PhotoCarousel key={variant?.id} images={images} name={product.name} />
+          <button aria-label={t('Ajouter aux favoris', 'أضف إلى المفضلة')} aria-pressed={favorite} onClick={favoriteButton} className="tap hidden md:flex absolute top-[23px] right-[23px] w-[46px] h-[46px] rounded-full bg-[#F8F5FF] text-burgundy items-center justify-center">
+            <HeartIcon on={favorite} />
           </button>
         </div>
-        {shared && <p className="text-xs text-ink/60 text-center -mt-1">Lien copié</p>}
-        </div>
 
-        <div className="px-5 pt-4">
-          <p className="text-xs text-gold tracking-[0.2em] uppercase mb-1">{product.category_name}</p>
-          <div className="flex items-baseline justify-between gap-3">
-            <h1 className="font-serif text-xl leading-tight">{product.name}</h1>
-            <div className="flex items-baseline gap-1.5 shrink-0">
-              {Number(product.discount) > 0 && <span className="text-xs text-ink/40 line-through">{Number(product.price).toFixed(0)} DA</span>}
-              <span className="text-base font-semibold text-burgundy whitespace-nowrap">{final.toFixed(0)} DA</span>
-            </div>
+        {/* Mesures relevées sur la maquette (écran de 390 px) */}
+        <div lang={lang} className="relative -mt-[42px] md:mt-0 rounded-t-[42px] md:rounded-[42px] bg-white px-[23px] pt-[23px] md:pb-[23px]">
+          <div className="flex items-center justify-between gap-3 h-[15px] text-[12px] leading-[15px] text-[#555]">
+            <p className="uppercase truncate">{t(product.category_name || '', categoryAr(product.category_name))}</p>
+            {oldPrice > final && (
+              <p dir="ltr" className="flex items-center gap-1 whitespace-nowrap">
+                <span className="text-[#F5A623]"><TagIcon /></span>
+                <b className="font-bold text-black">−{Math.round((1 - final / oldPrice) * 100)}%</b>
+                <span dir={dir}>({t('économisez', 'توفّر')} <bdi dir="ltr">{(oldPrice - final).toFixed(0)} DA</bdi>)</span>
+              </p>
+            )}
           </div>
-          {Number(product.discount) > 0 && (
-            <span className="inline-block mt-1 text-xs bg-burgundy/10 text-burgundy px-2 py-0.5 rounded-full">−{product.discount}%</span>
-          )}
+          <div className="mt-[3px] flex items-start justify-between gap-3">
+            <h1 lang="fr" className="text-[24px] font-bold leading-[26px] tracking-normal!">{product.name}</h1>
+            <p dir="ltr" className={`shrink-0 flex items-baseline gap-1 leading-[26px] ${product.name.length > 14 ? 'flex-col items-end gap-0' : 'max-[380px]:flex-col max-[380px]:items-end max-[380px]:gap-0'}`}>
+              <span className="text-[26px] font-bold text-burgundy whitespace-nowrap">{final.toFixed(0)} DA</span>
+              {oldPrice > final && <span className="text-[15px] leading-[18px] font-medium text-[#555] line-through whitespace-nowrap">{oldPrice.toFixed(0)} DA</span>}
+            </p>
+          </div>
 
           {variants.length > 0 && (
-            <div className="mt-3">
-              <p className="text-sm text-ink/60 mb-1.5">Couleur — <span className="text-ink font-medium">{variant?.color_name}</span></p>
-              <div className="flex gap-2 flex-wrap">
+            <div className="mt-[10px] min-h-[34px] flex items-center justify-between gap-4">
+              <p dir={dir} className={label}>{t('COULEUR', 'اللون')} : <bdi className="font-bold text-black uppercase">{variant?.color_name}</bdi></p>
+              <div className="flex flex-wrap justify-end gap-[5px]">
                 {variants.map((v, i) => (
-                  <button key={v.id || i} aria-label={v.color_name} aria-pressed={selVariant === i} onClick={() => setSelVariant(i)} className="tap relative p-1.5 -m-1">
-                    <span className={`block w-7 h-7 rounded-full border transition-all ${selVariant === i ? 'border-2 border-gold' : 'border border-bordergray'}`} style={{ background: v.color_hex }} />
-                  </button>
+                  <button key={v.id || i} aria-label={v.color_name} aria-pressed={selVariant === i} onClick={() => setSelVariant(i)}
+                    className={`tap relative w-[25px] h-[25px] rounded-full after:absolute after:-inset-y-2.5 after:-inset-x-0.5 ${selVariant === i ? 'border-2 border-burgundy shadow-[0_5px_8px_-2px_rgba(80,41,188,0.4)]' : 'border-2 border-white ring-1 ring-black/10 ring-inset'}`}
+                    style={{ background: v.color_hex }} />
                 ))}
               </div>
             </div>
           )}
 
           {variant && variant.sizes?.length > 0 && (
-            <div className="mt-4" ref={sizeRef}>
-              <div className="flex items-center justify-between mb-2.5">
-                <span className="text-sm font-medium">Taille</span>
-                {totalStock > 0 && totalStock <= 3 && <span className="text-xs text-rose">Plus que {totalStock} en stock</span>}
+            <div ref={sizeRef}>
+              <div className="h-[34px] flex items-center justify-between gap-3">
+                <p dir={dir} className={label}>{t('TAILLE', 'المقاس')} : <bdi className="font-bold text-black">{euSizes.length ? 'EU' : t('UNIQUE', 'مقاس واحد')}</bdi>
+                  {totalStock > 0 && totalStock <= 3 && <span className="ms-2 text-[12px] font-medium text-rose">{t(`Plus que ${totalStock}`, `باقي ${totalStock}`)}</span>}
+                </p>
+                {euSizes.length > 0 && <SizeGuide sizes={euSizes} />}
               </div>
-              <div className="grid grid-cols-[repeat(auto-fill,minmax(4rem,1fr))] gap-2">
+              <div className="mt-[3px] flex flex-wrap gap-[9.5px]">
                 {variant.sizes.map(s => {
                   const out = Number(s.stock) <= 0;
                   const sel = selSize === s.size;
                   return (
-                    <button key={s.size} disabled={out} onClick={() => { setSelSize(s.size); setErr(''); }}
-                      className={`tap h-11 rounded-xl text-sm font-medium border transition-all ${sel ? 'border-burgundy bg-burgundy text-white' : out ? 'border-bordergray bg-lavender text-ink/25 line-through' : 'border-bordergray bg-white text-ink hover:border-burgundy/40'}`}>
-                      {s.size}
+                    <button key={s.size} disabled={out} aria-pressed={sel} onClick={() => { setSelSize(s.size); setQty(1); setErr(''); setSizeMissing(false); }}
+                      className={`tap relative min-w-[68px] h-10 px-2 rounded-[13px] text-[14px] font-semibold after:absolute after:-inset-1 ${sel ? 'store-main shadow-[0_6px_12px_-3px_rgba(80,41,188,0.4)]' : out ? 'bg-[#F4F3FB] text-[#666] line-through' : 'bg-[#F4F3FB] text-[#444]'}`}>
+                      {sizeLabel(s.size, t)}
                     </button>
                   );
                 })}
               </div>
+              {sizeMissing && !selSize && <p role="alert" dir={dir} className="mt-2.5 text-[14px] font-semibold text-rose">{t('Choisissez d’abord la taille', 'اختر المقاس أولًا')}</p>}
             </div>
           )}
 
           {product.description && (
-            <div className="mt-5">
-              <h2 className="text-sm font-medium mb-2">Description</h2>
-              <p className="text-sm text-ink/70 leading-relaxed whitespace-pre-line">{product.description}</p>
+            <div className="mt-[14px]">
+              <h2 className="sr-only">{t('Description', 'وصف المنتج')}</h2>
+              <p dir="auto" className={`${/[\u0600-\u06FF]/.test(product.description) ? 'leading-[22px]' : 'tight leading-[16.6px]'} text-[14px] text-[#333] whitespace-pre-line ${longText && !fullText ? 'line-clamp-2' : ''}`}>{product.description}</p>
+              {longText && <button aria-expanded={fullText} onClick={() => setFullText(!fullText)} className="relative block text-[14px] leading-[17px] font-bold text-burgundy after:absolute after:-inset-2">{fullText ? t('Réduire', 'إخفاء') : t('Lire la suite', 'اقرأ المزيد')}</button>}
             </div>
           )}
 
-          <WhatsAppButton message={`Bonjour, je suis intéressée par « ${product.name} » : ${window.location.href}`} />
+          <TrustBoxes className="mt-[15px]" />
+
+          {totalStock > 0 && (
+            <div ref={formRef} dir={dir} className="mt-9 scroll-mt-28">
+              <div className="mb-3 flex items-center gap-3">
+                {images[0] && <Img width={128} src={images[0]} className="w-14 h-14 rounded-[14px] object-cover shrink-0" />}
+                <div className="min-w-0 flex-1">
+                  <p className="text-[18px] font-bold leading-7">{t('Commandez ici', 'اطلب من هنا')}</p>
+                  <p className="text-[14px] text-[#555]"><bdi>{variant?.color_name}</bdi>{selSize && <>{' · '}<bdi>{sizeLabel(selSize, t)}</bdi></>}{qty > 1 && <>{' · '}<bdi dir="ltr">× {qty}</bdi></>}{' · '}<bdi dir="ltr">{(final * qty).toFixed(0)} DA</bdi></p>
+                </div>
+                {!selSize && <button onClick={askSize} className="tap h-11 px-3.5 rounded-[13px] bg-[#F4F3FB] text-burgundy text-[14px] font-semibold shrink-0">{t('Choisir la taille', 'اختر المقاس')}</button>}
+              </div>
+              <OrderForm key={product.id} items={item ? [item] : []} productsTotal={final * qty} onNoItems={askSize} onRefused={handleRefused} />
+              <button onClick={handleAdd} className="tap mt-3 w-full h-12 rounded-full border border-burgundy text-burgundy text-[15px] font-semibold flex items-center justify-center gap-2">
+                {added ? <><Check size={18} /> {t('Ajouté au panier', 'أضيف إلى السلة')}</> : <><ShoppingBag size={18} /> {t('Ajouter au panier', 'أضف إلى السلة وواصل التسوق')}</>}
+              </button>
+              {err && <p role="alert" className="mt-2 text-[14px] text-rose text-center">{err}</p>}
+            </div>
+          )}
+
+          <div dir={dir}>
+            <WhatsAppButton message={t(`Bonjour, je voudrais des informations sur « ${product.name} » : ${window.location.href}`, `السلام عليكم، أريد معلومات عن « ${product.name} »: ${window.location.href}`)} />
+            <button onClick={handleShare} className="tap mt-2 w-full h-11 text-[14px] font-semibold text-[#555] flex items-center justify-center gap-2">
+              {shared ? <><Check size={17} className="text-green-600" /> {t('Lien copié', 'تم نسخ الرابط')}</> : <><Share2 size={17} /> {t('Envoyer à une amie', 'أرسل هذا المنتج لصديقة')}</>}
+            </button>
+          </div>
         </div>
       </main>
 
-      <div className="fixed bottom-0 inset-x-0 z-40 bg-white/90 backdrop-blur-xl border-t border-bordergray/70 pb-[env(safe-area-inset-bottom)]">
-        {err && (
-          <p role="alert" className="text-sm text-rose text-center pt-2 px-5">{err}</p>
-        )}
-        <div className="max-w-md md:max-w-5xl mx-auto px-5 py-3 flex items-center gap-3">
-          <div className="flex-1">
-            <p className="text-[10px] text-ink/50 tracking-wide">Prix</p>
-            <p className="font-semibold text-burgundy">{final.toFixed(0)} DA</p>
-          </div>
-          <button onClick={handleAdd} disabled={totalStock <= 0}
-            className="tap flex-1 h-12 rounded-xl bg-burgundy text-white font-medium flex items-center justify-center gap-2 disabled:opacity-40">
-              {added ? (
-                <span key="ok" className="fade-in flex items-center gap-2"><Check size={18} /> Ajouté</span>
-              ) : (
-                <span key="add" className="flex items-center gap-2"><ShoppingBag size={18} /> {totalStock > 0 ? 'Ajouter au panier' : 'Épuisé'}</span>
-              )}
-          </button>
+      <div lang={lang} inert={formVisible} className={`fixed bottom-0 inset-x-0 z-40 bg-[#F6F2FC] pb-[env(safe-area-inset-bottom)] transition-transform ${formVisible ? 'translate-y-[120%]' : ''}`}>
+        {err && <p role="alert" dir={dir} className="text-[14px] text-rose text-center pt-2 px-5">{err}</p>}
+        <div className="max-w-md md:max-w-5xl mx-auto px-[23px] pt-6 pb-[23px] flex items-center gap-[14px]">
+          {totalStock > 0 ? (
+            <>
+              <QtyPill qty={qty} onLess={less} onMore={more} />
+              <button onClick={handleOrder} className="tap store-main flex-1 min-w-0 h-11 rounded-full text-[16px] flex items-center justify-center gap-[7px] whitespace-nowrap">
+                <span className="max-[379px]:hidden"><CartIcon size={21} /></span> <span className="font-semibold">{t('Commander', 'اطلب الآن')}</span> <b className="font-bold">{(final * qty).toFixed(0)} DA</b>
+              </button>
+            </>
+          ) : <p className="flex-1 h-11 flex items-center justify-center rounded-full bg-white text-[#555] text-[16px] font-medium">{t('Couleur épuisée', 'نفد هذا اللون')}</p>}
         </div>
       </div>
     </div>

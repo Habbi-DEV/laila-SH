@@ -3,7 +3,7 @@ import { verifyAdmin } from './_utils/verify-admin.js';
 import { HttpError, sendError, rateLimit, clientIp } from './_utils/http.js';
 import { buildTrustedItems, productsTotal } from './_utils/pricing.js';
 import { reserveStock, releaseStock } from './_utils/stock.js';
-import { createZrParcel, getZrLabel, checkZr, isFakeTracking } from './_utils/zrexpress.js';
+import { TO_CONFIRM, createZrParcel, getZrLabel, checkZr, isFakeTracking } from './_utils/zrexpress.js';
 import { normalizePhone } from './_utils/phone.js';
 
 const STATUSES = ['pending', 'confirmed', 'shipped', 'delivered', 'cancelled', 'returned'];
@@ -84,7 +84,6 @@ async function createOrder(req) {
   const delivery_type = b.delivery_type === 'desk' ? 'desk' : 'home';
   if (customer_name.length < 2) throw new HttpError(400, 'Veuillez indiquer votre nom.');
   if (!phone) throw new HttpError(400, 'Numéro de téléphone invalide (ex. 0550 12 34 56).');
-  if (delivery_type === 'home' && !address) throw new HttpError(400, 'Veuillez indiquer votre adresse.');
   if (!b.wilaya_id || !b.commune_id) throw new HttpError(400, 'Veuillez sélectionner votre wilaya et votre commune.');
 
   const [wilaya, commune, blacklist, recent] = await Promise.all([
@@ -110,7 +109,7 @@ async function createOrder(req) {
   let order = null;
   try {
     const { data, error } = await supabase.from('orders').insert({
-      customer_name, phone, address: address || `Stopdesk ${commune.data.name}`,
+      customer_name, phone, address: address || (delivery_type === 'desk' ? `Stopdesk ${commune.data.name}` : `${commune.data.name}${TO_CONFIRM}`),
       city: commune.data.name, commune_id: commune.data.id,
       total: productsTotal(items) + shipping_price, payment_method: 'cod', status: 'pending', items,
     }).select().single();

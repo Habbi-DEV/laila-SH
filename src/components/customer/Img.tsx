@@ -18,9 +18,9 @@ export default function Img({ src, width, alt = '', ...rest }: Props) {
   // Grande photo : le téléphone choisit la taille adaptée à son écran.
   const responsive = width === 960 && src1.startsWith('/_vercel/');
   return (
-    <img loading="lazy" decoding="async" {...rest} alt={alt}
+    <img loading="lazy" decoding={rest.loading === 'eager' ? 'sync' : 'async'} {...rest} alt={alt}
       srcSet={responsive ? ([480, 640, 960] as const).map(w => `${optimized(src, w)} ${w}w`).join(', ') : undefined}
-      sizes={responsive ? '(min-width: 768px) 400px, 75vw' : undefined}
+      sizes={responsive ? rest.sizes ?? '(min-width: 768px) 480px, 100vw' : undefined}
       src={src1}
       onError={() => setFailed(src)} />
   );

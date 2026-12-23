@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Search, SlidersHorizontal, X } from 'lucide-react';
-import TopBar from '../../components/customer/TopBar';
-import BottomNav from '../../components/customer/BottomNav';
+import { ChevronDown, Search } from 'lucide-react';
+import Page from '../../components/customer/Page';
 import ProductCard from '../../components/customer/ProductCard';
 import { ProductGridSkeleton } from '../../components/customer/Skeleton';
 import { ProductsAPI } from '../../lib/api';
 import { effectivePrice } from '../../lib/cart';
+import { useLang } from '../../lib/i18n';
+import { catalogError } from '../../lib/orderError';
+import { isEu, sizeLabel } from '../../lib/sizes';
 import { usePageMeta } from '../../lib/usePageMeta';
 import type { Product } from '../../lib/types';
 
@@ -20,16 +22,18 @@ interface ShopProduct extends Product {
 // (table `categories`), sinon l'API silencieusement ignore le filtre et
 // renvoie tous les produits. Slugs réels actuels : 'souliers-sandales', 'sacs'.
 const CAT_TABS = [
-  { key: 'all', label: 'Tout' },
-  { key: 'souliers-sandales', label: 'Souliers & Sandales' },
-  { key: 'sacs', label: 'Sacs' },
+  { key: 'all', fr: 'Tout', ar: 'الكل' },
+  { key: 'souliers-sandales', fr: 'Souliers & Sandales', ar: 'أحذية وصنادل' },
+  { key: 'sacs', fr: 'Sacs', ar: 'حقائب' },
 ];
 
 const SHOE_SUBFILTERS = [
-  { key: 'all', label: 'Tous' },
-  { key: 'soulier', label: 'Souliers' },
-  { key: 'sandales', label: 'Sandales' },
+  { key: 'all', fr: 'Tous', ar: 'الكل' },
+  { key: 'soulier', fr: 'Souliers', ar: 'أحذية' },
+  { key: 'sandales', fr: 'Sandales', ar: 'صنادل' },
 ];
+
+const chip = (on: boolean) => `tap relative shrink-0 h-10 px-4 rounded-[13px] text-[14px] font-semibold after:absolute after:-inset-y-1 after:inset-x-0 ${on ? 'store-main shadow-[0_6px_12px_-3px_rgba(80,41,188,0.4)]' : 'bg-[#F4F3FB] text-[#444]'}`;
 
 type Sort = 'recent' | 'asc' | 'desc';
 
@@ -37,6 +41,7 @@ type Sort = 'recent' | 'asc' | 'desc';
 const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 export default function Shop() {
+  const { t } = useLang();
   const { category } = useParams();
   const navigate = useNavigate();
   const catTab = category || 'all'; // l'URL est la seule source de vérité
@@ -47,12 +52,14 @@ export default function Shop() {
   const [selSize, setSelSize] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<Sort>('recent');
-  usePageMeta(CAT_TABS.find(t => t.key === catTab && t.key !== 'all')?.label || 'Boutique');
+  const tab = CAT_TABS.find(c => c.key === catTab && c.key !== 'all');
+  const title = tab ? t(tab.fr, tab.ar) : t('Boutique', 'المتجر');
+  usePageMeta(title);
 
   useEffect(() => {
     ProductsAPI.getProducts()
       .then(data => setAll(data.filter(p => p.status === 'active')))
-      .catch(e => setErr(e.message))
+      .catch(e => setErr(catalogError(e)))
       .finally(() => setLoading(false));
   }, []);
 
@@ -101,98 +108,67 @@ export default function Shop() {
   }, [afterSubFilter, selSize, query, sort]);
 
   return (
-    <div className="min-h-screen bg-ivory">
-      <TopBar title="Boutique" />
-      <main className="max-w-md md:max-w-6xl mx-auto px-5 pb-28 pt-4">
-        <h1 className="font-serif text-2xl mb-4">Boutique</h1>
+    <Page wide langSwitch>
+      <h1 className="text-[24px] font-bold mb-4">{title}</h1>
 
-        <div className="flex gap-2 mb-3 md:max-w-xl">
-          <div className="relative flex-1 min-w-0">
-            <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-ink/50 pointer-events-none" />
-            <input type="search" aria-label="Rechercher un produit" placeholder="Nom ou couleur" value={query} onChange={e => setQuery(e.target.value)}
-              className="w-full h-11 pl-10 pr-3 rounded-xl border border-bordergray bg-white text-base focus:border-burgundy outline-none" />
-          </div>
-          <select aria-label="Trier" value={sort} onChange={e => setSort(e.target.value as Sort)}
-            className="h-11 px-2 rounded-xl border border-bordergray bg-white text-sm focus:border-burgundy outline-none">
-            <option value="recent">Nouveautés</option>
-            <option value="asc">Prix croissant</option>
-            <option value="desc">Prix décroissant</option>
-          </select>
+      <div className="flex gap-2 mb-3 md:max-w-xl">
+        <div className="relative flex-1 min-w-0">
+          <Search size={18} className="absolute start-4 top-1/2 -translate-y-1/2 text-[#666] pointer-events-none" />
+          <input type="search" aria-label={t('Rechercher un produit', 'ابحث عن منتج')} placeholder={t('Rechercher', 'ابحث')} value={query} onChange={e => setQuery(e.target.value)}
+            className="w-full h-11 ps-11 pe-3 rounded-full bg-[#F4F3FB] text-[16px] placeholder:text-[#666] outline-none focus:ring-2 focus:ring-burgundy" />
         </div>
+        <div className="relative">
+        <select aria-label={t('Trier', 'الترتيب')} value={sort} onChange={e => setSort(e.target.value as Sort)}
+          className="h-11 appearance-none ps-4 pe-9 rounded-full bg-[#F4F3FB] text-[14px] font-semibold text-[#444] outline-none focus:ring-2 focus:ring-burgundy">
+          <option value="recent">{t('Nouveautés', 'الأحدث')}</option>
+          <option value="asc">{t('Prix croissant', 'الأرخص أولًا')}</option>
+          <option value="desc">{t('Prix décroissant', 'الأغلى أولًا')}</option>
+        </select>
+        <ChevronDown size={17} className="absolute end-3 top-1/2 -translate-y-1/2 text-[#555] pointer-events-none" />
+        </div>
+      </div>
 
-        {/* Category pills */}
-        <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-5 px-5 mb-3">
-          {CAT_TABS.map(tab => (
-            <button key={tab.key} onClick={() => switchCat(tab.key)}
-              className={`tap shrink-0 h-9 px-4 rounded-full text-sm font-medium border transition-all ${catTab === tab.key
-                ? 'border-burgundy bg-burgundy text-white'
-                : 'border-bordergray bg-white text-ink/60'}`}>
-              {tab.label}
+      <div className="flex gap-[9.5px] overflow-x-auto no-scrollbar -mx-[23px] px-[23px] pt-1 pb-3">
+        {CAT_TABS.map(c => (
+          <button key={c.key} aria-pressed={catTab === c.key} onClick={() => switchCat(c.key)} className={chip(catTab === c.key)}>{t(c.fr, c.ar)}</button>
+        ))}
+      </div>
+
+      {catTab === 'souliers-sandales' && (
+        <div className="fade-in flex gap-5 pb-2">
+          {SHOE_SUBFILTERS.map(sf => (
+            <button key={sf.key} aria-pressed={shoeSubFilter === sf.key} onClick={() => setShoeSubFilter(sf.key)}
+              className={`h-10 text-[14px] font-semibold border-b-2 ${shoeSubFilter === sf.key ? 'border-burgundy text-burgundy' : 'border-transparent text-[#555]'}`}>{t(sf.fr, sf.ar)}</button>
+          ))}
+        </div>
+      )}
+
+      {availableSizes.length > 0 && (
+        <div className="flex gap-[9.5px] overflow-x-auto no-scrollbar -mx-[23px] px-[23px] pt-1 pb-3">
+          {availableSizes.map(size => (
+            <button key={size} aria-pressed={selSize === size} onClick={() => setSelSize(selSize === size ? null : size)} className={chip(selSize === size)}>
+              {isEu(size) ? size : sizeLabel(size, t)}
             </button>
           ))}
         </div>
+      )}
 
-        {/* Shoe sub-filters (only when shoes category is active) */}
-          {catTab === 'souliers-sandales' && (
-            <div className="fade-in mb-3">
-              <div className="flex gap-2">
-                {SHOE_SUBFILTERS.map(sf => (
-                  <button key={sf.key} onClick={() => setShoeSubFilter(sf.key)}
-                    className={`tap h-8 px-3 rounded-full text-xs font-medium border transition-all ${shoeSubFilter === sf.key
-                      ? 'border-rose bg-rose/10 text-rose'
-                      : 'border-bordergray bg-white text-ink/50'}`}>
-                    {sf.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
+      {!loading && (
+        <p className="text-[13px] text-[#555] mb-3">{t(`${filtered.length} produit${filtered.length > 1 ? 's' : ''}`, `عدد المنتجات: ${filtered.length}`)}</p>
+      )}
 
-        {/* Dynamic size filter pills */}
-        {availableSizes.length > 0 && (
-          <div className="flex items-center gap-2 mb-4">
-            <div className="flex items-center gap-1 shrink-0 text-ink/40">
-              <SlidersHorizontal size={13} />
-              <span className="text-[11px] font-medium">Tailles</span>
-            </div>
-            <div className="flex gap-1.5 overflow-x-auto no-scrollbar flex-1">
-              {availableSizes.map(size => (
-                <button key={size} onClick={() => setSelSize(selSize === size ? null : size)}
-                  className={`tap shrink-0 min-w-[36px] h-9 px-2.5 rounded-lg text-xs font-medium border transition-all ${selSize === size
-                    ? 'border-burgundy bg-burgundy text-white'
-                    : 'border-bordergray bg-white text-ink/70 hover:border-burgundy/40'}`}>
-                  {size}
-                </button>
-              ))}
-              {selSize && (
-                <button onClick={() => setSelSize(null)} className="tap shrink-0 h-9 px-2 rounded-lg text-ink/40 flex items-center gap-0.5">
-                  <X size={13} />
-                </button>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* Results count */}
-        {!loading && (
-          <p className="text-xs text-ink/40 mb-3">{filtered.length} produit{filtered.length > 1 ? 's' : ''}{selSize && ` · Taille ${selSize}`}</p>
-        )}
-
-        {/* Products grid */}
-        {loading ? <ProductGridSkeleton count={6} /> : err ? (
-          <p className="text-sm text-rose text-center py-12">{err}</p>
-        ) : filtered.length === 0 ? (
-          <div className="text-center py-20">
-            <p className="text-sm text-ink/40">Aucun produit ne correspond</p>
-            {(selSize || query) && <button onClick={() => { setSelSize(null); setQuery(''); }} className="tap text-sm text-burgundy mt-3">Effacer les filtres</button>}
-          </div>
-        ) : (
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-3 md:gap-x-5 gap-y-6">
-            {filtered.map((p, i) => <ProductCard key={p.id} product={p} priority={i < 2} />)}
-          </div>
-        )}
-      </main>
-      <BottomNav />
-    </div>
+      {loading ? <ProductGridSkeleton count={6} /> : err ? (
+        <p role="alert" className="text-[15px] text-rose text-center py-12">{err}</p>
+      ) : filtered.length === 0 ? (
+        <div className="text-center py-20">
+          <p className="text-[16px] text-[#444]">{t('Aucun produit ne correspond', 'لا يوجد منتج مطابق')}</p>
+          {(selSize || query) && <button onClick={() => { setSelSize(null); setQuery(''); }} className="tap h-11 px-4 mt-3 text-[15px] font-semibold text-burgundy">{t('Effacer les filtres', 'إزالة التصفية')}</button>}
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-3 md:gap-x-5 gap-y-6">
+          {filtered.map((p, i) => <ProductCard key={p.id} product={p} priority={i < 2} />)}
+        </div>
+      )}
+    </Page>
   );
 }
