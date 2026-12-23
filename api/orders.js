@@ -9,6 +9,9 @@ import { normalizePhone } from './_utils/phone.js';
 const STATUSES = ['pending', 'confirmed', 'shipped', 'delivered', 'cancelled', 'returned'];
 const RELEASED = ['cancelled', 'returned']; // statuts pour lesquels le stock est rendu
 const MERGEABLE = ['pending', 'confirmed'];
+// Illizi, Tindouf, Bordj Badji Mokhtar, Djanet : ZR Express n'y livre pas.
+const CLOSED_WILAYAS = [33, 37, 50, 56];
+const openOnly = wilayas => wilayas.filter(w => !CLOSED_WILAYAS.includes(w.id));
 const HOUR = 60 * 60 * 1000;
 const MAX_ORDERS_PER_PHONE_PER_HOUR = 3;
 
@@ -93,6 +96,7 @@ async function createOrder(req) {
   ]);
   for (const r of [wilaya, commune, recent]) if (r.error) throw r.error;
   if (!wilaya.data) throw new HttpError(400, 'Wilaya invalide.');
+  if (CLOSED_WILAYAS.includes(wilaya.data.id)) throw new HttpError(400, `La livraison n’est pas disponible à ${wilaya.data.name} pour le moment.`);
   if (!commune.data || commune.data.wilaya_id !== wilaya.data.id) throw new HttpError(400, 'Commune invalide pour cette wilaya.');
   if (blacklist.has(phone)) throw new HttpError(403, 'Commande impossible en ligne. Veuillez contacter la boutique.');
   if ((recent.count || 0) >= MAX_ORDERS_PER_PHONE_PER_HOUR) {
@@ -243,7 +247,7 @@ async function checkCarrier() {
     communes.push(...data);
     if (data.length < PAGE) break;
   }
-  return checkZr(wilayas, communes);
+  return checkZr(openOnly(wilayas), communes);
 }
 
 async function updateStatus({ id, status }) {
@@ -280,7 +284,7 @@ export default async function handler(req, res) {
         const { data, error } = await supabase.from('wilayas').select('*').order('id', { ascending: true });
         if (error) throw error;
         res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=3600, stale-while-revalidate=86400');
-        return res.status(200).json(data);
+        return res.status(200).json(openOnly(data));
       }
       if (type === 'communes') {
         if (!Number(req.query.wilaya_id)) throw new HttpError(400, 'wilaya_id requis');
