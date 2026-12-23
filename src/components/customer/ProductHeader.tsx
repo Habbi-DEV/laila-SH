@@ -1,5 +1,5 @@
 import { useLang } from '../../lib/i18n';
-import { BackButton, CartButton, LangSwitch, roundButton } from './HeaderButtons';
+import { BackButton, CartButton, roundButton } from './HeaderButtons';
 import { HeartIcon } from './ProductIcons';
 
 interface Props { name: string; solid: boolean; favorite: boolean; onFavorite: () => void }
@@ -13,7 +13,6 @@ export default function ProductHeader({ name, solid, favorite, onFavorite }: Pro
       <div className={`max-w-md mx-auto px-[23px] flex items-center gap-2 transition-all ${solid ? 'py-1.5' : 'py-[23px]'}`}>
         <BackButton className={shade} />
         <span aria-hidden className={`flex-1 min-w-0 truncate text-center text-[16px] font-bold transition-opacity ${solid ? '' : 'opacity-0'}`}>{name}</span>
-        {!solid && <LangSwitch className={shade} />}
         <button aria-label={t('Ajouter aux favoris', 'أضف إلى المفضلة')} aria-pressed={favorite} onClick={onFavorite} className={`${roundButton} ${shade} text-burgundy!`}><HeartIcon on={favorite} /></button>
         <CartButton className={shade} />
       </div>

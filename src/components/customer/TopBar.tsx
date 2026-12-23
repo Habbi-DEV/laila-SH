@@ -4,7 +4,8 @@ import { BackButton, CartButton, LangSwitch } from './HeaderButtons';
 import Logo from './Logo';
 
 // `overlay` : boutons posés sur la grande photo de l'accueil.
-export default function TopBar({ showBack = false, overlay = false }: { showBack?: boolean; overlay?: boolean }) {
+// `langSwitch` : accueil et boutique seulement.
+export default function TopBar({ showBack = false, overlay = false, langSwitch = false }: { showBack?: boolean; overlay?: boolean; langSwitch?: boolean }) {
   const { t, lang } = useLang();
   const shade = overlay ? 'shadow-[0_3px_12px_-4px_rgba(0,0,0,0.25)]' : '';
   return (
@@ -19,7 +20,7 @@ export default function TopBar({ showBack = false, overlay = false }: { showBack
           <Link to="/favorites" className="hover:text-burgundy">{t('Favoris', 'المفضلة')}</Link>
           <Link to="/orders" className="hover:text-burgundy">{t('Mes commandes', 'طلباتي')}</Link>
         </nav>
-        <LangSwitch className={shade} />
+        {langSwitch && <LangSwitch className={`me-1 ${shade}`} />}
         <CartButton className={shade} />
       </div>
     </header>

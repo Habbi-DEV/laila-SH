@@ -15,11 +15,11 @@ export function BackButton({ className = '' }: { className?: string }) {
 export function LangSwitch({ className = '' }: { className?: string }) {
   const { lang, t } = useLang();
   return (
-    <div role="group" aria-label={t('Langue', 'اللغة')} className={`pointer-events-auto relative shrink-0 w-[82px] h-[42px] p-1 rounded-[13px] bg-[#F8F5FF] flex ${className}`}>
-      <span aria-hidden className={`store-main absolute top-1 left-1 w-[37px] h-[34px] rounded-[10px] shadow-[0_3px_8px_-2px_rgba(80,41,188,0.5)] transition-transform duration-300 ease-out ${lang === 'fr' ? 'translate-x-[37px]' : ''}`} />
+    <div role="group" aria-label={t('Langue', 'اللغة')} className={`pointer-events-auto relative shrink-0 w-[62px] h-[30px] p-[3px] rounded-[10px] bg-[#F8F5FF] ring-1 ring-inset ring-burgundy/12 flex ${className}`}>
+      <span aria-hidden className={`store-main absolute top-[3px] left-[3px] w-[28px] h-[24px] rounded-[7px] shadow-[0_2px_5px_-1px_rgba(80,41,188,0.45)] transition-transform duration-300 ease-out ${lang === 'fr' ? 'translate-x-[28px]' : ''}`} />
       {(['ar', 'fr'] as const).map(l => (
         <button key={l} lang={l} aria-label={l === 'ar' ? 'العربية' : 'Français'} aria-pressed={lang === l} onClick={() => setLang(l)}
-          className={`relative flex-1 text-[14px] font-bold transition-colors after:absolute after:-inset-y-1.5 after:inset-x-0 ${lang === l ? 'text-white' : 'text-[#6A6580]'}`}>{l.toUpperCase()}</button>
+          className={`relative flex-1 text-[11px] font-bold tracking-[0.04em] transition-colors after:absolute after:-inset-y-2.5 after:inset-x-0 ${lang === l ? 'text-white' : 'text-[#6A6580]'}`}>{l.toUpperCase()}</button>
       ))}
     </div>
   );

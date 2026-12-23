@@ -3,13 +3,13 @@ import { useLang } from '../../lib/i18n';
 import BottomNav from './BottomNav';
 import TopBar from './TopBar';
 
-interface Props { children: ReactNode; showBack?: boolean; nav?: boolean; wide?: boolean }
+interface Props { children: ReactNode; showBack?: boolean; nav?: boolean; wide?: boolean; langSwitch?: boolean }
 
-export default function Page({ children, showBack, nav = true, wide }: Props) {
+export default function Page({ children, showBack, nav = true, wide, langSwitch }: Props) {
   const { lang, dir } = useLang();
   return (
     <div className="store min-h-screen bg-white">
-      <TopBar showBack={showBack} />
+      <TopBar showBack={showBack} langSwitch={langSwitch} />
       <main lang={lang} dir={dir} className={`max-w-md mx-auto px-[23px] pb-32 pt-6 ${wide ? 'md:max-w-6xl' : ''}`}>{children}</main>
       {nav && <BottomNav />}
     </div>

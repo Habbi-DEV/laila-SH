@@ -36,7 +36,7 @@ export default function Home() {
     <div className="store min-h-screen bg-white pb-28">
       <section dir="ltr" className="relative h-[430px] md:h-[600px]">
         <img src="/images/hero.webp" srcSet="/images/hero-800.webp 800w, /images/hero.webp 1402w" sizes="100vw" alt="" className="absolute inset-0 w-full h-full object-cover object-top" fetchPriority="high" />
-        <TopBar overlay />
+        <TopBar overlay langSwitch />
         <div className="absolute z-10 left-[23px] md:left-[max(23px,calc(50%-36rem+23px))] top-[92px] md:top-[36%] flex flex-col items-start gap-4 md:gap-7">
           <h1 className="sr-only">{t('Laila Shoes, chaussures et sacs pour femme', 'Laila Shoes، أحذية وحقائب نسائية')}</h1>
           <Link to="/shop" lang={lang} className="tap store-main h-11 px-6 rounded-full text-[15px] font-semibold flex items-center shadow-[0_8px_18px_-6px_rgba(80,41,188,0.6)]">{t('Voir la boutique', 'تصفّح المتجر')}</Link>

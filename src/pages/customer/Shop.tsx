@@ -108,7 +108,7 @@ export default function Shop() {
   }, [afterSubFilter, selSize, query, sort]);
 
   return (
-    <Page wide>
+    <Page wide langSwitch>
       <h1 className="text-[24px] font-bold mb-4">{title}</h1>
 
       <div className="flex gap-2 mb-3 md:max-w-xl">
