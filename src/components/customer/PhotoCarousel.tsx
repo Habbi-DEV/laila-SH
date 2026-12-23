@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { useLang } from '../../lib/i18n';
 import Img from './Img';
+import PhotoViewer from './PhotoViewer';
 
 const GAP = 8; // gap-2
 
@@ -9,7 +10,8 @@ export default function PhotoCarousel({ images, name }: { images: string[]; name
   const { t } = useLang();
   const track = useRef<HTMLDivElement>(null);
   const [idx, setIdx] = useState(0);
-  const go = (i: number) => track.current?.scrollTo({ left: i * (track.current.clientWidth + GAP), behavior: 'smooth' });
+  const [viewer, setViewer] = useState<number | null>(null);
+  const go = (i: number, behavior: ScrollBehavior = 'smooth') => track.current?.scrollTo({ left: i * (track.current.clientWidth + GAP), behavior });
 
   return (
     <div dir="ltr">
@@ -18,8 +20,10 @@ export default function PhotoCarousel({ images, name }: { images: string[]; name
           <div ref={track} onScroll={e => setIdx(Math.round(e.currentTarget.scrollLeft / (e.currentTarget.clientWidth + GAP)))}
             className="h-full flex gap-2 overflow-x-auto snap-x snap-mandatory no-scrollbar">
             {images.map((src, i) => (
-              <Img key={i} width={960} loading={i ? 'lazy' : 'eager'} fetchPriority={i ? 'low' : 'high'} src={src} alt={`${name} ${i + 1}`}
-                className="w-full h-full shrink-0 snap-center snap-always object-cover" />
+              <button key={i} aria-label={t(`Agrandir la photo ${i + 1}`, `تكبير الصورة ${i + 1}`)} onClick={() => setViewer(i)}
+                className="w-full h-full shrink-0 snap-center snap-always cursor-zoom-in outline-offset-[-3px]">
+                <Img width={960} loading={i ? 'lazy' : 'eager'} fetchPriority={i ? 'low' : 'high'} src={src} alt={`${name} ${i + 1}`} className="w-full h-full object-cover" />
+              </button>
             ))}
           </div>
         ) : <div className="w-full h-full shimmer" />}
@@ -43,6 +47,7 @@ export default function PhotoCarousel({ images, name }: { images: string[]; name
           ))}
         </div>
       )}
+      {viewer !== null && <PhotoViewer images={images} name={name} start={viewer} onClose={last => { setViewer(null); setIdx(last); go(last, 'instant'); }} />}
     </div>
   );
 }

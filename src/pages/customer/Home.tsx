@@ -5,7 +5,6 @@ import { useLang, categoryAr } from '../../lib/i18n';
 import { catalogError } from '../../lib/orderError';
 import BottomNav from '../../components/customer/BottomNav';
 import Img from '../../components/customer/Img';
-import Logo from '../../components/customer/Logo';
 import ProductCard from '../../components/customer/ProductCard';
 import TopBar from '../../components/customer/TopBar';
 import TrustBoxes from '../../components/customer/TrustBoxes';
@@ -38,8 +37,8 @@ export default function Home() {
       <section dir="ltr" className="relative h-[430px] md:h-[600px]">
         <img src="/images/hero.webp" srcSet="/images/hero-800.webp 800w, /images/hero.webp 1402w" sizes="100vw" alt="" className="absolute inset-0 w-full h-full object-cover object-top" fetchPriority="high" />
         <TopBar overlay />
-        <div className="absolute z-10 left-[23px] md:left-[max(23px,calc(50%-33rem))] top-[96px] md:top-[36%] flex flex-col items-start gap-4 md:gap-7">
-          <h1><Logo className="text-[25px] md:text-[52px]" /></h1>
+        <div className="absolute z-10 left-[23px] md:left-[max(23px,calc(50%-36rem+23px))] top-[92px] md:top-[36%] flex flex-col items-start gap-4 md:gap-7">
+          <h1 className="sr-only">{t('Laila Shoes, chaussures et sacs pour femme', 'Laila Shoes، أحذية وحقائب نسائية')}</h1>
           <Link to="/shop" lang={lang} className="tap store-main h-11 px-6 rounded-full text-[15px] font-semibold flex items-center shadow-[0_8px_18px_-6px_rgba(80,41,188,0.6)]">{t('Voir la boutique', 'تصفّح المتجر')}</Link>
         </div>
       </section>
