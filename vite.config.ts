@@ -21,5 +21,11 @@ export default defineConfig(async ({ mode }) => {
     plugins,
     envPrefix: ['VITE_', 'NEXT_PUBLIC_'],
     define: processEnvDefines,
+    build: {
+      rollupOptions: {
+        // React change rarement : son fichier reste en cache d'une mise à jour à l'autre.
+        output: { manualChunks: (id: string) => (/node_modules[\\/](react|react-dom|react-router|react-router-dom|scheduler)[\\/]/.test(id) ? 'react' : undefined) },
+      },
+    },
   };
 })

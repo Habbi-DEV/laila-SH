@@ -1,6 +1,5 @@
 import { useEffect, useState, useRef } from 'react';
 import { useParams } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
 import { Check, ShoppingBag, Share2 } from 'lucide-react';
 import TopBar from '../../components/customer/TopBar';
 import Img from '../../components/customer/Img';
@@ -97,7 +96,7 @@ export default function ProductPage() {
         <div className="px-4 pt-3 flex gap-3">
           <div className="flex-1 aspect-[4/5] rounded-2xl overflow-hidden shadow-[0_8px_28px_-8px_rgba(0,0,0,0.18)] bg-lavender">
             {images.length ? (
-              <Img width={960} loading="eager" src={images[imgIdx]} alt={`${product.name} ${imgIdx + 1}`} className="w-full h-full object-cover" />
+              <Img width={960} loading="eager" fetchPriority="high" src={images[imgIdx]} alt={`${product.name} ${imgIdx + 1}`} className="w-full h-full object-cover" />
             ) : (
               <div className="w-full h-full shimmer" />
             )}
@@ -199,13 +198,11 @@ export default function ProductPage() {
           </div>
           <button onClick={handleAdd} disabled={totalStock <= 0}
             className="tap flex-1 h-12 rounded-xl bg-burgundy text-white font-medium flex items-center justify-center gap-2 disabled:opacity-40">
-            <AnimatePresence mode="wait">
               {added ? (
-                <motion.span key="ok" initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} className="flex items-center gap-2"><Check size={18} /> Ajouté</motion.span>
+                <span key="ok" className="fade-in flex items-center gap-2"><Check size={18} /> Ajouté</span>
               ) : (
-                <motion.span key="add" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex items-center gap-2"><ShoppingBag size={18} /> {totalStock > 0 ? 'Ajouter au panier' : 'Épuisé'}</motion.span>
+                <span key="add" className="flex items-center gap-2"><ShoppingBag size={18} /> {totalStock > 0 ? 'Ajouter au panier' : 'Épuisé'}</span>
               )}
-            </AnimatePresence>
           </button>
         </div>
       </div>

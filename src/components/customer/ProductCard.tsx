@@ -1,26 +1,22 @@
 import { Link } from 'react-router-dom';
-import { motion } from 'framer-motion';
 import type { Product } from '../../lib/types';
 import Img from './Img';
+import { ProductsAPI } from '../../lib/api';
 import { effectivePrice } from '../../lib/cart';
 
 interface CardProduct extends Product { cover_image?: string; in_stock?: boolean }
 
-export default function ProductCard({ product, index = 0 }: { product: CardProduct; index?: number }) {
+export default function ProductCard({ product, priority = false }: { product: CardProduct; priority?: boolean }) {
   const final = effectivePrice(Number(product.price), Number(product.discount || 0));
+  // Dès que le doigt ou la souris touche la carte, la fiche commence à charger.
+  const prefetch = () => { ProductsAPI.getProductById(product.id).catch(() => {}); };
   return (
-    <Link to={`/product/${product.id}`} className="block">
-      <motion.div
-        initial={{ opacity: 0, y: 14 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true, margin: '-40px' }}
-        transition={{ duration: 0.5, delay: (index % 4) * 0.06 }}
-        className="group"
-      >
+    <Link to={`/product/${product.id}`} onPointerEnter={prefetch} onFocus={prefetch} className="block">
+      <div className="group">
         <div className="rounded-2xl overflow-hidden bg-lavender shadow-[0_4px_24px_-8px_rgba(0,0,0,0.08)]">
           <div className="relative aspect-[4/5] bg-white">
             {product.cover_image ? (
-              <Img width={480} src={product.cover_image} alt={product.name} className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105" />
+              <Img width={480} loading={priority ? 'eager' : 'lazy'} fetchPriority={priority ? 'high' : 'auto'} src={product.cover_image} alt={product.name} className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105" />
             ) : (
               <div className="w-full h-full shimmer" />
             )}
@@ -59,7 +55,7 @@ export default function ProductCard({ product, index = 0 }: { product: CardProdu
             </div>
           </div>
         </div>
-      </motion.div>
+      </div>
     </Link>
   );
 }

@@ -1,5 +1,9 @@
 @import "tailwindcss";
 
+/* Polices hébergées avec le site (public/fonts) : aucune connexion à un serveur tiers */
+@font-face { font-family: 'Inter'; font-weight: 100 900; font-display: swap; src: url('/fonts/inter.woff2') format('woff2'); }
+@font-face { font-family: 'Playfair Display'; font-weight: 400 900; font-display: swap; src: url('/fonts/playfair.woff2') format('woff2'); }
+
 @theme {
   --color-white: #FFFFFF;
   --color-ivory: #FAF7F2;
@@ -56,6 +60,9 @@ h1,h2,h3,h4 { font-family: var(--font-serif); letter-spacing: -0.01em; }
 
 /* gold hairline */
 .gold-line { background: linear-gradient(90deg, transparent, var(--color-gold), transparent); height: 1px; }
+
+@keyframes fade-in { from { opacity: 0; transform: translateY(-6px); } }
+.fade-in { animation: fade-in .2s ease; }
 
 @keyframes shimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
 .shimmer { background: linear-gradient(90deg, #efeff1 25%, #f6f6f8 37%, #efeff1 63%); background-size: 200% 100%; animation: shimmer 1.4s infinite; }

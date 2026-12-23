@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
 import { Search, SlidersHorizontal, X } from 'lucide-react';
 import TopBar from '../../components/customer/TopBar';
 import BottomNav from '../../components/customer/BottomNav';
@@ -41,7 +40,7 @@ export default function Shop() {
   const { category } = useParams();
   const navigate = useNavigate();
   const catTab = category || 'all'; // l'URL est la seule source de vérité
-  const [products, setProducts] = useState<ShopProduct[]>([]);
+  const [all, setAll] = useState<ShopProduct[]>([]);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState('');
   const [shoeSubFilter, setShoeSubFilter] = useState<string>('all');
@@ -51,18 +50,20 @@ export default function Shop() {
   usePageMeta(CAT_TABS.find(t => t.key === catTab && t.key !== 'all')?.label || 'Boutique');
 
   useEffect(() => {
-    let stale = false; // ignore une réponse arrivée après un changement d'onglet
-    setLoading(true); setErr('');
+    ProductsAPI.getProducts()
+      .then(data => setAll(data.filter(p => p.status === 'active')))
+      .catch(e => setErr(e.message))
+      .finally(() => setLoading(false));
+  }, []);
+
+  // Tout le catalogue est déjà chargé : changer d'onglet ne demande rien au serveur.
+  const products = useMemo(() => (catTab === 'all' ? all : all.filter(p => p.category_slug === catTab)), [all, catTab]);
+
+  const switchCat = (key: string) => {
     setSelSize(null);
     setShoeSubFilter('all');
-    ProductsAPI.getProducts(catTab === 'all' ? undefined : { category: catTab })
-      .then(data => { if (!stale) setProducts(data.filter(p => p.status === 'active')); })
-      .catch(e => { if (!stale) setErr(e.message); })
-      .finally(() => { if (!stale) setLoading(false); });
-    return () => { stale = true; };
-  }, [catTab]);
-
-  const switchCat = (key: string) => navigate(key === 'all' ? '/shop' : `/shop/${key}`, { replace: true });
+    navigate(key === 'all' ? '/shop' : `/shop/${key}`, { replace: true });
+  };
 
   // Dynamically compute available sizes from the currently loaded products
   const availableSizes = useMemo(() => {
@@ -132,10 +133,8 @@ export default function Shop() {
         </div>
 
         {/* Shoe sub-filters (only when shoes category is active) */}
-        <AnimatePresence>
           {catTab === 'souliers-sandales' && (
-            <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }}
-              className="overflow-hidden mb-3">
+            <div className="fade-in mb-3">
               <div className="flex gap-2">
                 {SHOE_SUBFILTERS.map(sf => (
                   <button key={sf.key} onClick={() => setShoeSubFilter(sf.key)}
@@ -146,9 +145,8 @@ export default function Shop() {
                   </button>
                 ))}
               </div>
-            </motion.div>
+            </div>
           )}
-        </AnimatePresence>
 
         {/* Dynamic size filter pills */}
         {availableSizes.length > 0 && (
@@ -190,7 +188,7 @@ export default function Shop() {
           </div>
         ) : (
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-3 md:gap-x-5 gap-y-6">
-            {filtered.map((p, i) => <ProductCard key={p.id} product={p} index={i} />)}
+            {filtered.map((p, i) => <ProductCard key={p.id} product={p} priority={i < 2} />)}
           </div>
         )}
       </main>

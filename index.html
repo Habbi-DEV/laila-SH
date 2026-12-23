@@ -12,9 +12,30 @@
     <meta property="og:title" content="Laila Shoes — Chaussures et sacs pour femme" />
     <meta property="og:description" content="Livraison dans les 58 wilayas, paiement à la livraison." />
     <meta property="og:image" content="https://laila-sh-v86w.vercel.app/images/hero-campaign.jpg" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Inter:wght@400;500;600;700&display=swap" />
+    <link rel="preload" href="/fonts/inter.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/playfair.woff2" as="font" type="font/woff2" crossorigin />
+    <script>
+      // Lance les données et la grande photo sans attendre le JavaScript (repris dans src/lib/api.ts)
+      (function (p) {
+        var id = /^\/product\/(\d+)$/.exec(p);
+        var api = '/api/products?type=';
+        var urls = id ? [api + 'product&id=' + id[1]]
+          : p === '/' ? [api + 'product', api + 'category']
+          : p.indexOf('/shop') === 0 ? [api + 'product'] : [];
+        window.__early = {};
+        urls.forEach(function (url) {
+          window.__early[url] = fetch(url);
+          window.__early[url].catch(function () {});
+        });
+        if (p === '/') {
+          var l = document.createElement('link');
+          l.rel = 'preload'; l.as = 'image'; l.fetchPriority = 'high';
+          l.imageSrcset = '/images/hero-campaign-800.webp 800w, /images/hero-campaign.webp 1402w';
+          l.imageSizes = '100vw';
+          document.head.appendChild(l);
+        }
+      })(location.pathname);
+    </script>
   </head>
   <body>
     <div id="root"></div>

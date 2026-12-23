@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
 import { Banknote, Check, Home, Store, MapPin } from 'lucide-react';
 import TopBar from '../../components/customer/TopBar';
 import { getCart, cartTotal, clearCart, updatePrices } from '../../lib/cart';
-import { ApiError, OrdersAPI } from '../../lib/api';
+import { ApiError, OrdersAPI, forgetCatalog } from '../../lib/api';
 import { saveOrderRef } from '../../lib/orders';
 import { normalizePhone } from '../../lib/phone';
 import { usePageMeta } from '../../lib/usePageMeta';
@@ -110,10 +109,12 @@ export default function Checkout() {
       });
       
  
+      forgetCatalog();
       saveOrderRef({ id: order.id, phone });
       clearCart();
       navigate(`/order/${order.id}`, { replace: true });
     } catch (e) {
+      forgetCatalog();
       if (e instanceof ApiError && e.data.prices) updatePrices(e.data.prices);
       setErr((e as Error).message);
 
@@ -209,10 +210,10 @@ export default function Checkout() {
         {err && <p role="alert" className="max-w-md mx-auto px-5 pt-3 text-sm text-rose">{err}</p>}
         <div className="max-w-md mx-auto px-5 py-3 flex items-center gap-3">
           <div className="flex-1"><p className="text-[10px] text-ink/50">Total (COD)</p><p className="font-semibold text-burgundy">{grandTotal.toFixed(0)} DA</p></div>
-          <motion.button whileTap={{ scale: 0.97 }} onClick={submit} disabled={loading}
+          <button onClick={submit} disabled={loading}
             className="tap h-12 px-8 rounded-xl bg-burgundy text-white font-medium flex items-center justify-center min-w-[160px]">
             {loading ? <span className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" /> : 'Confirmer'}
-          </motion.button>
+          </button>
         </div>
       </div>
     </div>
