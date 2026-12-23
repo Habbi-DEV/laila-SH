@@ -3,6 +3,8 @@
 /* Polices hébergées avec le site (public/fonts) : aucune connexion à un serveur tiers */
 @font-face { font-family: 'Inter'; font-weight: 100 900; font-display: swap; src: url('/fonts/inter.woff2') format('woff2'); }
 @font-face { font-family: 'Playfair Display'; font-weight: 400 900; font-display: swap; src: url('/fonts/playfair.woff2') format('woff2'); }
+@font-face { font-family: 'Archivo'; font-weight: 400 700; font-display: swap; src: url('/fonts/archivo.woff2') format('woff2'); }
+@font-face { font-family: 'Cairo'; font-weight: 400 700; font-display: swap; src: url('/fonts/cairo.woff2') format('woff2'); unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFC; }
 
 @theme {
   --color-white: #FFFFFF;
@@ -12,7 +14,6 @@
   --color-bordergray: #E7E2D8;
   --color-burgundy: #4C2A85;
   --color-burgundy-dark: #341D5E;
-  --color-violet: #7650C4;
   --color-rose: #B24A5A;
   --color-gold: #C9A55C;
   --color-gold-light: #E0C887;
@@ -46,6 +47,11 @@ h1,h2,h3,h4 { font-family: var(--font-serif); letter-spacing: -0.01em; }
 /* Parcours d'achat en arabe : police du système, lettres toujours liées */
 [lang="ar"], [lang="ar"] * { letter-spacing: 0; }
 [lang="ar"] :is(h1,h2,h3,h4):not([lang="fr"]) { font-family: var(--font-sans); }
+
+/* Page produit : Archivo pour le latin et les chiffres, Cairo pour l'arabe, violet plus vif */
+.pdp { --font-sans: 'Archivo', 'Cairo', ui-sans-serif, system-ui, sans-serif; --font-serif: var(--font-sans); --color-burgundy: #5029BC; --color-lavender: #F4F2FD; font-family: var(--font-sans); color: #000; }
+.pdp-main { background: linear-gradient(90deg, #5029BC, #855BD4); color: #fff; }
+.pdp-tight { letter-spacing: -0.03em; }
 
 /* Luxury scrollbar - thin */
 ::-webkit-scrollbar { width: 6px; height: 6px; }

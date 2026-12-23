@@ -1,23 +1,23 @@
 import { Link, useNavigate } from 'react-router-dom';
-import { Check, ChevronLeft, Share2, ShoppingBag } from 'lucide-react';
 import { useCartCount } from '../../lib/useCartCount';
+import { BackIcon, CartIcon, HeartIcon } from './ProductIcons';
 
-interface Props { name: string; solid: boolean; shared: boolean; onShare: () => void }
+interface Props { name: string; solid: boolean; favorite: boolean; onFavorite: () => void }
 
 // Téléphone : boutons ronds posés sur la photo, puis barre blanche avec le nom une fois la photo passée.
-export default function ProductHeader({ name, solid, shared, onShare }: Props) {
+export default function ProductHeader({ name, solid, favorite, onFavorite }: Props) {
   const navigate = useNavigate();
   const count = useCartCount();
-  const round = `tap pointer-events-auto relative w-11 h-11 rounded-full flex items-center justify-center text-ink shrink-0 ${solid ? '' : 'bg-white/95 shadow-[0_4px_16px_-4px_rgba(0,0,0,0.25)]'}`;
+  const round = 'tap pointer-events-auto relative w-[46px] h-[46px] rounded-full bg-[#F8F5FF] text-[#16103A] shadow-[0_3px_12px_-4px_rgba(0,0,0,0.25)] flex items-center justify-center shrink-0';
   return (
-    <header className={`md:hidden fixed top-0 inset-x-0 z-40 pointer-events-none border-b transition-colors ${solid ? 'bg-white/95 backdrop-blur-xl border-bordergray/70' : 'border-transparent'}`}>
-      <div className={`max-w-md mx-auto flex items-center gap-2 transition-all ${solid ? 'px-2 py-1.5' : 'px-4 py-3'}`}>
-        <button aria-label="رجوع" onClick={() => (window.history.state?.idx > 0 ? navigate(-1) : navigate('/shop'))} className={round}><ChevronLeft size={22} /></button>
-        <span aria-hidden className={`flex-1 min-w-0 truncate text-center font-serif text-base transition-opacity ${solid ? '' : 'opacity-0'}`}>{name}</span>
-        <button aria-label={shared ? 'تم نسخ الرابط' : 'مشاركة'} onClick={onShare} className={round}>{shared ? <Check size={18} className="text-green-600" /> : <Share2 size={18} />}</button>
+    <header className={`md:hidden fixed top-0 inset-x-0 z-40 pointer-events-none transition-colors ${solid ? 'bg-white/95 backdrop-blur-xl shadow-[0_4px_16px_-8px_rgba(0,0,0,0.2)]' : ''}`}>
+      <div className={`max-w-md mx-auto px-[23px] flex items-center gap-2 transition-all ${solid ? 'py-1.5' : 'py-[23px]'}`}>
+        <button aria-label="رجوع" onClick={() => (window.history.state?.idx > 0 ? navigate(-1) : navigate('/shop'))} className={round}><BackIcon /></button>
+        <span aria-hidden className={`flex-1 min-w-0 truncate text-center text-[16px] font-bold transition-opacity ${solid ? '' : 'opacity-0'}`}>{name}</span>
+        <button aria-label="المفضلة" aria-pressed={favorite} onClick={onFavorite} className={`${round} text-burgundy!`}><HeartIcon on={favorite} /></button>
         <Link to="/cart" aria-label={`السلة، ${count}`} className={round}>
-          <ShoppingBag size={19} />
-          {count > 0 && <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-burgundy text-white text-[11px] font-semibold flex items-center justify-center">{count}</span>}
+          <CartIcon />
+          {count > 0 && <span className="absolute top-[11px] right-[11px] w-2 h-2 rounded-full bg-burgundy ring-2 ring-[#F8F5FF]" />}
         </Link>
       </div>
     </header>

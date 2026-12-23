@@ -11,7 +11,7 @@ export default function PhotoCarousel({ images, name }: { images: string[]; name
 
   return (
     <div dir="ltr">
-      <div className="relative h-[min(125vw,50svh)] min-h-72 md:h-auto md:aspect-[4/5] md:rounded-3xl overflow-hidden bg-lavender">
+      <div className="relative h-[min(calc(82.8vw+42px),56svh)] md:h-auto md:aspect-[4/5] md:rounded-3xl overflow-hidden bg-lavender">
         {images.length ? (
           <div ref={track} onScroll={e => setIdx(Math.round(e.currentTarget.scrollLeft / (e.currentTarget.clientWidth + GAP)))}
             className="h-full flex gap-2 overflow-x-auto snap-x snap-mandatory no-scrollbar">
@@ -21,12 +21,12 @@ export default function PhotoCarousel({ images, name }: { images: string[]; name
             ))}
           </div>
         ) : <div className="w-full h-full shimmer" />}
+        <div className="md:hidden pointer-events-none absolute inset-0 bg-linear-to-b from-transparent from-40% to-black/30" />
         {images.length > 1 && (
-          <div className="md:hidden absolute bottom-10 left-1/2 -translate-x-1/2 flex items-center rounded-full bg-white/80 px-1.5">
+          <div className="md:hidden absolute bottom-[57px] left-1/2 -translate-x-1/2 flex items-center gap-[3px]">
             {images.map((_, i) => (
-              <button key={i} aria-label={`الصورة ${i + 1}`} aria-current={i === idx} onClick={() => go(i)} className="px-1 py-2.5">
-                <span className={`block h-2 rounded-full transition-all ${i === idx ? 'w-6 bg-burgundy' : 'w-2 bg-ink/30'}`} />
-              </button>
+              <button key={i} aria-label={`الصورة ${i + 1}`} aria-current={i === idx} onClick={() => go(i)}
+                className={`relative h-[10px] rounded-full transition-all after:absolute after:-inset-y-4 after:-inset-x-0.5 ${i === idx ? 'w-6 bg-burgundy' : 'w-[10px] bg-white/75'}`} />
             ))}
           </div>
         )}
