@@ -6,7 +6,8 @@ import {
 } from 'lucide-react';
 import AdminShell from '../../components/admin/AdminShell';
 import Spinner from '../../components/customer/Spinner';
-import { OrdersAPI, UsersAPI } from '../../lib/api';
+import ZrCheck from '../../components/admin/ZrCheck';
+import { ApiError, OrdersAPI, UsersAPI, type CarrierHub } from '../../lib/api';
 import supabase from '../../lib/supabase';
 import type { Order } from '../../lib/types';
 
@@ -55,6 +56,9 @@ export default function AdminOrders() {
   const [actionLoading, setActionLoading] = useState<number | null>(null);
   const [overrideMode, setOverrideMode] = useState<number | null>(null);
   const [shippingLoading, setShippingLoading] = useState<number | null>(null);
+  const [hubChoice, setHubChoice] = useState<{ orderId: number; hubs: CarrierHub[] } | null>(null);
+  const [notice, setNotice] = useState('');
+  const [showCheck, setShowCheck] = useState(false);
   const [view, setView] = useState<'table' | 'kanban'>('table');
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
@@ -134,14 +138,34 @@ export default function AdminOrders() {
     setActionLoading(null);
   };
 
-  const sendToShipping = async (o: Order) => {
-    setActionErr('');
+  const sendToShipping = async (o: Order, hubId?: string) => {
+    setActionErr(''); setNotice(''); setHubChoice(null);
     setShippingLoading(o.id);
     try {
-      await OrdersAPI.createShippingParcel(o.id);
+      const { note } = await OrdersAPI.createShippingParcel(o.id, hubId);
+      if (note) setNotice(`Commande n° ${o.id} : ${note}`);
       refresh();
-    } catch (e: any) { setActionErr(`Commande n° ${o.id} : ${e.message}`); }
+    } catch (e: any) {
+      if (e instanceof ApiError && e.data.code === 'choose_hub') setHubChoice({ orderId: o.id, hubs: e.data.hubs || [] });
+      else setActionErr(`Commande n° ${o.id} : ${e.message}`);
+    }
     setShippingLoading(null);
+  };
+
+  // Le lien du bordereau expire : on en demande un nouveau à chaque impression.
+  // L'onglet s'ouvre avant la réponse, sinon le navigateur le bloque.
+  const openLabel = async (o: Order) => {
+    setActionErr('');
+    const tab = window.open('', '_blank');
+    if (tab) tab.opener = null;
+    try {
+      const { url } = await OrdersAPI.getLabel(o.id);
+      if (tab) tab.location.href = url;
+      else window.location.href = url;
+    } catch (e) {
+      tab?.close();
+      setActionErr(`Commande n° ${o.id} : ${(e as Error).message}`);
+    }
   };
 
   const toggleBlacklist = async (o: Order, blacklist: boolean) => {
@@ -209,6 +233,9 @@ export default function AdminOrders() {
           {!loading && <p className="mt-1 text-[13px] text-ink/50">{counts.pending || 0} en attente · {counts.shipped || 0} en cours de livraison</p>}
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
+          <button onClick={() => setShowCheck(s => !s)} className="flex items-center gap-2 rounded-full border border-bordergray bg-white px-4 py-2.5 text-[12.5px] font-bold text-ink transition hover:bg-softgray">
+            <Truck size={14} /> Vérifier ZR Express
+          </button>
           <button onClick={exportCsv} className="flex items-center gap-2 rounded-full border border-bordergray bg-white px-4 py-2.5 text-[12.5px] font-bold text-ink transition hover:bg-softgray">
             <Download size={14} /> Exporter CSV
           </button>
@@ -243,6 +270,13 @@ export default function AdminOrders() {
         </div>
       </div>
 
+      {showCheck && <ZrCheck onClose={() => setShowCheck(false)} />}
+      {notice && (
+        <div role="status" className="mb-4 rounded-2xl border border-gold/40 bg-gold/10 p-3.5 flex items-start gap-3">
+          <p className="flex-1 text-sm text-ink">{notice}</p>
+          <button onClick={() => setNotice('')} className="text-xs font-medium text-ink/70">Fermer</button>
+        </div>
+      )}
       {actionErr && (
         <div role="alert" className="mb-4 rounded-2xl border border-rose/40 bg-rose/10 p-3.5 flex items-start gap-3">
           <AlertTriangle size={18} className="text-rose mt-0.5 shrink-0" />
@@ -253,7 +287,7 @@ export default function AdminOrders() {
       {fakeCount > 0 && (
         <div className="mb-4 rounded-2xl border border-rose/40 bg-rose/10 p-3.5 flex items-start gap-3">
           <AlertTriangle size={18} className="text-rose mt-0.5 shrink-0" />
-          <p className="flex-1 text-sm text-ink">{fakeCount} commande(s) ont un faux numéro de suivi créé par l’ancienne version. Vérifiez-les dans votre espace Yalidine.</p>
+          <p className="flex-1 text-sm text-ink">{fakeCount} commande(s) ont un faux numéro de suivi créé par l’ancienne version. Vérifiez-les dans votre espace ZR Express.</p>
         </div>
       )}
       {dupGroups.length > 0 && (
@@ -404,11 +438,11 @@ export default function AdminOrders() {
 
                         {o.tracking_number && (
                           <div className="mt-3 rounded-xl bg-burgundy/[0.04] border border-burgundy/15 p-3">
-                            <div className="flex items-center gap-2 mb-2"><Package size={14} className="text-burgundy" /><p className="text-[11px] font-semibold text-burgundy">{o.tracking_is_fake ? 'Faux numéro : ce colis n’existe pas chez Yalidine' : 'Colis envoyé au transporteur'}</p></div>
+                            <div className="flex items-center gap-2 mb-2"><Package size={14} className="text-burgundy" /><p className="text-[11px] font-semibold text-burgundy">{o.tracking_is_fake ? 'Faux numéro : ce colis n’existe pas' : 'Colis envoyé au transporteur'}</p></div>
                             <div className="flex items-center justify-between gap-2">
                               <div className="min-w-0"><p className="text-[10px] text-ink/40 tracking-wide">N° de suivi</p><p className="text-sm font-mono font-medium text-ink truncate">{o.tracking_number}</p></div>
-                              {o.shipping_voucher_url && !o.tracking_is_fake && (
-                                <a href={o.shipping_voucher_url} target="_blank" rel="noopener noreferrer" className="tap shrink-0 h-9 px-3 rounded-lg bg-burgundy text-white text-xs font-medium flex items-center gap-1.5"><FileText size={14} /> Bordereau</a>
+                              {!o.tracking_is_fake && (
+                                <button onClick={() => openLabel(o)} className="tap shrink-0 h-9 px-3 rounded-lg bg-burgundy text-white text-xs font-medium flex items-center gap-1.5"><FileText size={14} /> Bordereau</button>
                               )}
                             </div>
                           </div>
@@ -450,8 +484,21 @@ export default function AdminOrders() {
                               {((MERGEABLE.includes(o.status) && !o.tracking_number) || (o.tracking_is_fake && [...MERGEABLE, 'shipped'].includes(o.status))) && (
                                 <button onClick={() => sendToShipping(o)} disabled={shippingLoading === o.id}
                                   className="tap w-full h-10 rounded-xl border border-burgundy/30 text-burgundy text-sm font-medium flex items-center justify-center gap-1.5 disabled:opacity-50">
-                                  {shippingLoading === o.id ? <span className="w-4 h-4 border-2 border-burgundy/30 border-t-burgundy rounded-full animate-spin" /> : <><Truck size={15} /> Envoyer à la livraison</>}
+                                  {shippingLoading === o.id ? <span className="w-4 h-4 border-2 border-burgundy/30 border-t-burgundy rounded-full animate-spin" /> : <><Truck size={15} /> Envoyer à ZR Express</>}
                                 </button>
+                              )}
+                              {hubChoice?.orderId === o.id && (
+                                <div role="group" aria-label="Choix du bureau ZR Express" className="rounded-xl border border-burgundy/20 bg-burgundy/[0.02] p-2.5">
+                                  <p className="px-1 text-xs text-ink">Le client a choisi le retrait en bureau ({o.city}). Quel bureau ZR Express ?</p>
+                                  <div className="mt-2 max-h-56 space-y-1.5 overflow-y-auto">
+                                    {hubChoice.hubs.map(h => (
+                                      <button key={h.id} onClick={() => sendToShipping(o, h.id)} className="tap w-full rounded-lg border border-bordergray bg-white px-3 py-2 text-left text-xs text-ink hover:border-burgundy/40">
+                                        <span className="block font-semibold">{h.name}</span>
+                                        <span className="text-ink/60">{[h.district, h.street].filter(Boolean).join(' · ')}</span>
+                                      </button>
+                                    ))}
+                                  </div>
+                                </div>
                               )}
                               {(o.status === 'shipped' || o.status === 'delivered') && (
                                 <button onClick={() => changeStatus(o, 'returned')} disabled={actionLoading === o.id}

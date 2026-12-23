@@ -104,7 +104,6 @@ export interface Order {
   is_blacklisted?: boolean;
   tracking_number?: string | null;
   tracking_is_fake?: boolean;
-  shipping_voucher_url?: string | null;
 }
 
 // Réponse du suivi public : aucune donnée personnelle

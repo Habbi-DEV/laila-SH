@@ -40,7 +40,7 @@ export default function OrderCard({ order: o }: { order: TrackedOrder }) {
         <span>Total à la livraison</span><span className="text-burgundy">{o.total.toFixed(0)} DA</span>
       </div>
       {o.tracking_number && (
-        <p className="mt-3 text-xs text-ink/70">N° de suivi Yalidine : <span className="font-mono font-medium text-ink select-all">{o.tracking_number}</span></p>
+        <p className="mt-3 text-xs text-ink/70">N° de suivi ZR Express : <span className="font-mono font-medium text-ink select-all">{o.tracking_number}</span></p>
       )}
     </article>
   );

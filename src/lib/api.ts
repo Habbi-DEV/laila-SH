@@ -15,9 +15,19 @@ import type {
 // 1. الأساسيات (Core Fetch Wrappers)
 // ==========================================
 
+export interface CarrierHub { id: string; name: string; district: string; street: string }
+export interface CarrierCheck {
+  hubs: number;
+  ready_state: boolean;
+  has_rates: boolean;
+  missing_wilayas: string[];
+  unknown_communes: string[];
+  prices: { id: number; name: string; home: number; zr_home: number | null; desk: number; zr_desk: number | null }[];
+}
+
 export class ApiError extends Error {
   status: number;
-  data: { code?: string; prices?: Record<string, number> };
+  data: { code?: string; prices?: Record<string, number>; hubs?: CarrierHub[] };
   constructor(status: number, message: string, data: ApiError['data'] = {}) {
     super(message);
     this.status = status;
@@ -197,9 +207,11 @@ export const OrdersAPI = {
   mergeOrders: (primary_id: string | number, secondary_ids: (string | number)[]) => 
     api<{ primary: Order; merged_count: number }>('/api/orders?type=merge', { method: 'POST', ...jbody({ primary_id, secondary_ids }) }), //[cite: 7]
   
-  // الشحن وإنشاء طرد ياليدين (Yalidine Shipping)
-  createShippingParcel: (order_id: string | number) => 
-    api<{ tracking_number: string; voucher_url: string | null }>('/api/orders?type=shipping', { method: 'POST', ...jbody({ order_id }) })
+  // الشحن عبر ZR Express
+  createShippingParcel: (order_id: string | number, hub_id?: string) =>
+    api<{ tracking_number: string; note: string | null }>('/api/orders?type=shipping', { method: 'POST', ...jbody({ order_id, hub_id }) }),
+  getLabel: (order_id: number) => api<{ url: string }>('/api/orders?type=label', { method: 'POST', ...jbody({ order_id }) }),
+  checkCarrier: () => api<CarrierCheck>('/api/orders?type=carrier-check', { method: 'POST', ...jbody({}) })
 };
 
 // ==========================================
