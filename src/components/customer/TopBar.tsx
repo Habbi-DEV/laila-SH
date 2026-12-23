@@ -1,16 +1,10 @@
 import { Link, useNavigate } from 'react-router-dom';
 import { ShoppingBag } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { cartCount } from '../../lib/cart';
+import { useCartCount } from '../../lib/useCartCount';
 
 export default function TopBar({ title, showBack = false }: { title?: string; showBack?: boolean }) {
   const navigate = useNavigate();
-  const [count, setCount] = useState(cartCount());
-  useEffect(() => {
-    const h = () => setCount(cartCount());
-    window.addEventListener('cart-changed', h);
-    return () => window.removeEventListener('cart-changed', h);
-  }, []);
+  const count = useCartCount();
   return (
     <header className="sticky top-0 z-40 bg-white/85 backdrop-blur-xl border-b border-bordergray/70">
       <div className="max-w-md md:max-w-6xl mx-auto px-5 h-14 flex items-center justify-between">

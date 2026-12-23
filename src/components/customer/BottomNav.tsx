@@ -1,7 +1,6 @@
 import { Link, useLocation } from 'react-router-dom';
 import { Home, Store, ShoppingBag, Receipt } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { cartCount } from '../../lib/cart';
+import { useCartCount } from '../../lib/useCartCount';
 
 const tabs = [
   { to: '/', label: 'Accueil', icon: Home },
@@ -12,12 +11,7 @@ const tabs = [
 
 export default function BottomNav() {
   const loc = useLocation();
-  const [count, setCount] = useState(cartCount());
-  useEffect(() => {
-    const h = () => setCount(cartCount());
-    window.addEventListener('cart-changed', h);
-    return () => window.removeEventListener('cart-changed', h);
-  }, []);
+  const count = useCartCount();
   return (
     <nav aria-label="Navigation principale" className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/90 backdrop-blur-xl border-t border-bordergray pb-[env(safe-area-inset-bottom)]">
       <div className="max-w-md mx-auto h-16 grid grid-cols-4">
