@@ -9,6 +9,8 @@ const system = (await import('../api/system.js')).default;
 const users = (await import('../api/users.js')).default;
 const { isAdminUser } = await import('../api/_utils/verify-admin.js');
 const { normalizePhone } = await import('../api/_utils/phone.js');
+const { clearCache } = await import('../api/_utils/zrexpress.js');
+const { fakeZr } = await import('./fake-zr.js');
 
 const ADMIN = { id: 'a', email: 'boss@shop.dz', email_confirmed_at: 'x' };
 let ip = 0;
@@ -27,7 +29,8 @@ const stock = (v = 11) => db.product_variants.find(x => x.id === v).sizes[0].sto
 beforeEach(() => {
   seed();
   process.env.ADMIN_EMAILS = 'boss@shop.dz';
-  for (const k of ['SHIPPING_API_KEY', 'SHIPPING_API_TOKEN', 'YALIDINE_FROM_WILAYA']) delete process.env[k];
+  for (const k of ['ZR_API_KEY', 'ZR_TENANT_ID']) delete process.env[k];
+  clearCache();
   mock.method(console, 'error', () => {});
   mock.method(console, 'warn', () => {});
 });
@@ -156,33 +159,124 @@ test('fusion : une fois, même téléphone', async () => {
   assert.equal((await setStatus(b.id, 'cancelled')).code, 409);
 });
 
-test('expédition : jamais de faux numéro', async () => {
-  const { body } = await place({ delivery_type: 'desk' });
+// Faux serveur ZR Express, branché à la place de fetch.
+function connectZr(t) {
+  Object.assign(process.env, { ZR_API_KEY: 'k' });
+  const zr = fakeZr();
+  const f = mock.method(globalThis, 'fetch', zr.fetch);
+  t.after(() => f.mock.restore());
+  return zr;
+}
+const ship = (order_id, extra = {}) => call(orders, 'POST', { type: 'shipping' }, { order_id, ...extra });
+
+test('expédition : sans configuration ou en cas de refus, rien ne change', async t => {
+  const { body } = await place();
   state.user = ADMIN;
-  const ship = () => call(orders, 'POST', { type: 'shipping' }, { order_id: body.id });
-  assert.equal((await ship()).code, 503);
-  Object.assign(process.env, { SHIPPING_API_KEY: 'k', SHIPPING_API_TOKEN: 't', YALIDINE_FROM_WILAYA: 'Alger' });
-  const f = mock.method(globalThis, 'fetch', async () => new Response('{"error":{"message":"non"}}', { status: 422 }));
-  assert.equal((await ship()).code, 502);
+  assert.equal((await ship(body.id)).code, 503);
+  const zr = connectZr(t);
+  for (const [status, text] of [[401, /token/], [403, /ZR_TENANT_ID/]]) {
+    zr.fail = () => new Response('', { status });
+    const r = await ship(body.id);
+    assert.equal(r.code, 502);
+    assert.match(r.body.error, text);
+  }
+  zr.fail = null;
+  zr.memberships.forEach(m => { m.isDefault = false; });
+  assert.match((await ship(body.id)).body.error, /ajoutez ZR_TENANT_ID/);
+  process.env.ZR_TENANT_ID = 'tenant-1';
+  zr.fail = (m, p) => m === 'POST' && p === '/parcels' && Response.json({ title: 'General.Validation', errors: [{ code: 'x', description: 'Name too long' }] }, { status: 400 });
+  assert.match((await ship(body.id)).body.error, /Name too long/);
   assert.equal(db.orders[0].status, 'pending');
   assert.equal(db.order_tracking.length, 0);
+});
 
+test('expédition à domicile : colis complet, une seule fois, ancien faux numéro remplacé', async t => {
+  const { body } = await place({ items: [line({ qty: 2 })] });
+  state.user = ADMIN;
   db.order_tracking.push({ id: 1, order_id: body.id, tracking_number: `YLND${body.id}123456` });
   assert.equal((await call(orders, 'GET', { type: 'order' })).body[0].tracking_is_fake, true);
-  let sent;
-  f.mock.mockImplementation(async (url, o) => {
-    if (url.includes('/centers/')) return Response.json({ data: [{ center_id: 7, commune_name: 'Bab ezzouar' }] });
-    [sent] = JSON.parse(o.body);
-    return Response.json({ [body.id]: { success: true, tracking: 'yal-ABC', label: 'https://l' } });
-  });
-  assert.equal((await ship()).code, 200);
-  assert.equal(sent.stopdesk_id, 7);
-  assert.equal(sent.price, 5000);
+  assert.equal((await call(orders, 'POST', { type: 'label' }, { order_id: body.id })).code, 404);
+  const zr = connectZr(t);
+  assert.equal((await ship(body.id)).code, 200);
+  const [p] = zr.parcels;
+  assert.equal(p.amount, 9600); // 2 × 4500 + 600 de livraison, comptée une seule fois
+  assert.equal(p.customer.phone.number1, '+213550123456');
+  assert.deepEqual([p.deliveryType, p.hubId, p.stateId], ['home', undefined, 'state-ready']);
+  assert.deepEqual([p.deliveryAddress.cityTerritoryId, p.deliveryAddress.districtTerritoryId], ['w16', 'c-bez']);
+  assert.deepEqual([p.orderedProducts[0].quantity, p.orderedProducts[0].stockType], [2, 'none']);
   const [o] = (await call(orders, 'GET', { type: 'order' })).body;
-  assert.equal(o.tracking_number, 'yal-ABC');
-  assert.equal(o.status, 'shipped');
-  assert.equal((await ship()).code, 409);
-  f.mock.restore();
+  assert.deepEqual([o.tracking_number, o.tracking_is_fake, o.status], [p.trackingNumber, false, 'shipped']);
+  assert.equal((await ship(body.id)).code, 409);
+  assert.equal(zr.parcels.length, 1);
+  assert.match((await call(orders, 'POST', { type: 'label' }, { order_id: body.id })).body.url, /^https:/);
+});
+
+test('expédition : réponse perdue ou numéro en retard, pas de deuxième colis', async t => {
+  const { body } = await place();
+  state.user = ADMIN;
+  const zr = connectZr(t);
+  // Le colis est créé puis tout tombe en panne.
+  zr.afterCreate = () => { zr.fail = () => { throw new Error('réseau'); }; throw new Error('réseau'); };
+  assert.equal((await ship(body.id)).code, 502);
+  assert.equal(zr.parcels.length, 1);
+  assert.equal(db.orders[0].status, 'pending');
+  zr.fail = null; zr.afterCreate = null;
+  // Entre-temps la commande a changé de montant : on ne rattache pas un colis faux.
+  db.orders[0].total += 100;
+  assert.equal((await ship(body.id)).code, 409);
+  db.orders[0].total -= 100;
+  assert.equal((await ship(body.id)).code, 200);
+  assert.equal(zr.parcels.length, 1);
+  assert.equal(db.order_tracking[0].tracking_number, zr.parcels[0].trackingNumber);
+});
+
+test('expédition en bureau : bureau de la commune, sinon choix de l’administrateur', async t => {
+  const first = (await place({ delivery_type: 'desk' })).body.id;
+  const second = (await place({ delivery_type: 'desk' })).body.id;
+  state.user = ADMIN;
+  const zr = connectZr(t);
+  assert.equal((await ship(first)).code, 200);
+  assert.deepEqual([zr.parcels[0].deliveryType, zr.parcels[0].hubId], ['pickup-point', 'hub-bez']);
+
+  zr.hubs.shift(); clearCache();
+  const r = await ship(second);
+  assert.equal(r.code, 422);
+  assert.equal(r.body.code, 'choose_hub');
+  assert.deepEqual(r.body.hubs.map(h => h.id), ['hub-reg', 'hub-kou']); // ni entrepôt, ni autre wilaya
+  assert.equal((await ship(second, { hub_id: 'hub-oran' })).code, 422);
+  assert.equal(zr.parcels.length, 1);
+  assert.equal((await ship(second, { hub_id: 'hub-kou' })).code, 200);
+  assert.deepEqual([zr.parcels[1].hubId, zr.parcels[1].deliveryAddress.districtTerritoryId], ['hub-kou', 'c-kou']);
+});
+
+test('communes : variante d’orthographe signalée, commune voisine jamais confondue', async t => {
+  db.communes.push({ id: 3, wilaya_id: 16, name: 'Ouled Fayet' }, { id: 4, wilaya_id: 16, name: 'Kouba' }, { id: 5, wilaya_id: 16, name: 'Koubas' });
+  const a = (await place({ commune_id: 3 })).body.id;
+  const b = (await place({ commune_id: 5 })).body.id;
+  state.user = ADMIN;
+  const zr = connectZr(t);
+  const r = await ship(a);
+  assert.equal(zr.parcels[0].deliveryAddress.districtTerritoryId, 'c-fay');
+  assert.match(r.body.note, /Ould Fayet/);
+  assert.match((await ship(b)).body.error, /introuvable/);
+  assert.equal(zr.parcels.length, 1);
+});
+
+test('vérification ZR Express : écarts signalés, aucun colis créé', async t => {
+  db.wilayas.push({ id: 33, name: 'Illizi', home_shipping_price: 1700, desk_shipping_price: 1300 });
+  db.communes.push({ id: 6, wilaya_id: 16, name: 'Hydra' }, { id: 7, wilaya_id: 16, name: 'Ouled Fayet' });
+  assert.equal((await call(orders, 'POST', { type: 'carrier-check' }, {})).code, 403);
+  state.user = ADMIN;
+  const zr = connectZr(t);
+  const { code, body } = await call(orders, 'POST', { type: 'carrier-check' }, {});
+  assert.equal(code, 200);
+  assert.deepEqual(body.missing_wilayas, ['Illizi']);
+  assert.deepEqual(body.unknown_communes, ['Hydra (Alger)']);
+  assert.deepEqual(body.similar_communes, ['Ouled Fayet → Ould Fayet (Alger)']);
+  assert.deepEqual(body.prices, [{ id: 16, name: 'Alger', home: 600, zr_home: 650, desk: 500, zr_desk: 400 }]);
+  assert.equal(zr.parcels.length, 0);
+  zr.fail = (m, p) => p === '/parcels/search' && new Response('{}', { status: 400 });
+  assert.equal((await call(orders, 'POST', { type: 'carrier-check' }, {})).code, 502);
 });
 
 test('catalogue : brouillons cachés au public', async () => {

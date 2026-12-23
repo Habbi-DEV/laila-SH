@@ -3,7 +3,7 @@ import { verifyAdmin } from './_utils/verify-admin.js';
 import { HttpError, sendError, rateLimit, clientIp } from './_utils/http.js';
 import { buildTrustedItems, productsTotal } from './_utils/pricing.js';
 import { reserveStock, releaseStock } from './_utils/stock.js';
-import { createYalidineParcel, isFakeTracking } from './_utils/yalidine.js';
+import { createZrParcel, getZrLabel, checkZr, isFakeTracking } from './_utils/zrexpress.js';
 import { normalizePhone } from './_utils/phone.js';
 
 const STATUSES = ['pending', 'confirmed', 'shipped', 'delivered', 'cancelled', 'returned'];
@@ -52,7 +52,6 @@ async function withDetails(orders) {
       ...o,
       shipping: smap.get(o.id) || null,
       tracking_number: t?.tracking_number || null,
-      shipping_voucher_url: t?.shipping_voucher_url || null,
       tracking_is_fake: isFakeTracking(o.id, t?.tracking_number),
       is_blacklisted: black.has(normalizePhone(o.phone) || o.phone),
     };
@@ -192,7 +191,7 @@ async function mergeOrders({ primary_id, secondary_ids }) {
   return { primary: { ...updated, shipping: ship || null }, merged_count: ids.length };
 }
 
-async function shipOrder({ order_id }) {
+async function shipOrder({ order_id, hub_id }) {
   const order = await getOrder(order_id);
   if (['cancelled', 'returned', 'merged'].includes(order.status)) throw new HttpError(409, 'Cette commande ne peut pas être expédiée.');
   const [ship, track] = await Promise.all([
@@ -206,21 +205,45 @@ async function shipOrder({ order_id }) {
   if (existing.some(t => !isFakeTracking(order.id, t.tracking_number))) throw new HttpError(409, 'Un colis existe déjà pour cette commande.');
 
   // En cas d'échec on s'arrête ici : ni faux numéro, ni changement de statut.
-  const result = await createYalidineParcel(order, ship.data);
+  const communes = await supabase.from('communes').select('name').eq('wilaya_id', ship.data.wilaya_id);
+  if (communes.error) throw communes.error;
+  const result = await createZrParcel(order, ship.data, { siteNames: communes.data.map(c => c.name), hubId: hub_id ? String(hub_id) : null });
 
-  const row = { tracking_number: result.tracking_number, shipping_voucher_url: result.voucher_url };
+  const row = { tracking_number: result.tracking_number, shipping_voucher_url: null };
   const { error } = existing.length
     ? await supabase.from('order_tracking').update(row).eq('order_id', order.id)
     : await supabase.from('order_tracking').insert({ order_id: order.id, ...row });
   if (error) {
     console.error('order_tracking', error);
-    throw new HttpError(500, `Colis créé chez Yalidine (${result.tracking_number}) mais non enregistré ici. Notez ce numéro et ne renvoyez pas la commande.`);
+    throw new HttpError(500, `Colis créé chez ZR Express (${result.tracking_number}) mais non enregistré ici. Cliquez de nouveau : il ne sera pas créé deux fois.`);
   }
   if (MERGEABLE.includes(order.status)) {
     const { error: serr } = await supabase.from('orders').update({ status: 'shipped' }).eq('id', order.id);
     if (serr) throw serr;
   }
   return result;
+}
+
+async function orderLabel({ order_id }) {
+  const { data, error } = await supabase.from('order_tracking').select('*').eq('order_id', Number(order_id));
+  if (error) throw error;
+  const t = data.find(x => !isFakeTracking(x.order_id, x.tracking_number));
+  if (!t) throw new HttpError(404, 'Aucun colis pour cette commande.');
+  return getZrLabel(t.tracking_number);
+}
+
+async function checkCarrier() {
+  const { data: wilayas, error } = await supabase.from('wilayas').select('*').order('id', { ascending: true });
+  if (error) throw error;
+  const communes = [];
+  const PAGE = 1000; // Supabase ne renvoie jamais plus de 1000 lignes à la fois
+  for (let from = 0; ; from += PAGE) {
+    const { data, error: cerr } = await supabase.from('communes').select('id,name,wilaya_id').order('id', { ascending: true }).range(from, from + PAGE - 1);
+    if (cerr) throw cerr;
+    communes.push(...data);
+    if (data.length < PAGE) break;
+  }
+  return checkZr(wilayas, communes);
 }
 
 async function updateStatus({ id, status }) {
@@ -279,6 +302,8 @@ export default async function handler(req, res) {
       await requireAdmin(req);
       if (type === 'merge') return res.status(200).json(await mergeOrders(req.body || {}));
       if (type === 'shipping') return res.status(200).json(await shipOrder(req.body || {}));
+      if (type === 'label') return res.status(200).json(await orderLabel(req.body || {}));
+      if (type === 'carrier-check') return res.status(200).json(await checkCarrier());
     }
 
     if (req.method === 'PUT' && type === 'order') {
