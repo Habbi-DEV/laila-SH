@@ -260,7 +260,7 @@ test('communes : variante d’orthographe signalée, commune voisine jamais conf
 
 test('vérification ZR Express : écarts signalés, aucun colis créé', async t => {
   db.wilayas.push({ id: 33, name: 'Illizi', home_shipping_price: 1700, desk_shipping_price: 1300 });
-  db.communes.push({ id: 6, wilaya_id: 16, name: 'Hydra' });
+  db.communes.push({ id: 6, wilaya_id: 16, name: 'Hydra' }, { id: 7, wilaya_id: 16, name: 'Ouled Fayet' });
   assert.equal((await call(orders, 'POST', { type: 'carrier-check' }, {})).code, 403);
   state.user = ADMIN;
   const zr = connectZr(t);
@@ -268,8 +268,11 @@ test('vérification ZR Express : écarts signalés, aucun colis créé', async t
   assert.equal(code, 200);
   assert.deepEqual(body.missing_wilayas, ['Illizi']);
   assert.deepEqual(body.unknown_communes, ['Hydra (Alger)']);
+  assert.deepEqual(body.similar_communes, ['Ouled Fayet → Ould Fayet (Alger)']);
   assert.deepEqual(body.prices, [{ id: 16, name: 'Alger', home: 600, zr_home: 650, desk: 500, zr_desk: 400 }]);
   assert.equal(zr.parcels.length, 0);
+  zr.fail = (m, p) => p === '/parcels/search' && new Response('{}', { status: 400 });
+  assert.equal((await call(orders, 'POST', { type: 'carrier-check' }, {})).code, 502);
 });
 
 test('catalogue : brouillons cachés au public', async () => {

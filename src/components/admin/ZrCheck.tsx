@@ -29,6 +29,12 @@ export default function ZrCheck({ onClose }: { onClose: () => void }) {
               <p className="mt-1.5 max-h-40 overflow-y-auto text-xs text-ink/60">{data.unknown_communes.join(', ')}</p>
             </details>
           )}
+          {data.similar_communes.length > 0 && (
+            <details>
+              <summary className="cursor-pointer">{data.similar_communes.length} commune(s) écrite(s) autrement chez ZR Express : à relire</summary>
+              <p className="mt-1.5 max-h-40 overflow-y-auto text-xs text-ink/60">{data.similar_communes.join(', ')}</p>
+            </details>
+          )}
           {!data.has_rates && <p>ZR Express n’a renvoyé aucun tarif.</p>}
           {data.has_rates && data.prices.length === 0 && <p>Les prix du site sont identiques aux tarifs ZR Express.</p>}
           {data.prices.length > 0 && (

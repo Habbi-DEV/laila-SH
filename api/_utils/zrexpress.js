@@ -130,9 +130,12 @@ async function resolveDestination(order, shipping, siteNames, hubId) {
 
 const reference = order => `laila-${order.id}`;
 
-async function findByReference(ref) {
+// La recherche par téléphone est documentée par ZR, pas celle par référence :
+// on compare donc la référence ici.
+async function findByReference(ref, phone) {
   const { items = [] } = await call('POST', '/parcels/search', {
-    pageNumber: 1, pageSize: 10, advancedFilter: { logic: 'and', filters: [{ field: 'externalId', operator: 'eq', value: ref }] },
+    pageNumber: 1, pageSize: 100, orderBy: ['createdAt desc'],
+    advancedSearch: { fields: ['customer.phone.number1'], keyword: phone.slice(1) },
   });
   return items.find(p => p.externalId === ref) || null;
 }
@@ -156,7 +159,7 @@ export async function createZrParcel(order, shipping, { siteNames = [], hubId = 
   if (amount > MAX_AMOUNT) throw new HttpError(422, `ZR Express limite un colis à ${MAX_AMOUNT} DA. Aucun colis créé.`);
 
   // Un essai précédent a pu créer le colis sans que sa réponse nous parvienne.
-  let parcel = await findByReference(ref);
+  let parcel = await findByReference(ref, phone);
   let note = null;
   if (!parcel) {
     const [{ note: placeNote, hubId: hub, ...address }, stateId] = await Promise.all([
@@ -179,7 +182,7 @@ export async function createZrParcel(order, shipping, { siteNames = [], hubId = 
       });
     } catch (err) {
       // Coupure ou double clic : le colis existe peut-être malgré l'erreur.
-      parcel = await findByReference(ref).catch(() => null);
+      parcel = await findByReference(ref, phone).catch(() => null);
       if (!parcel) throw err;
     }
   }
@@ -204,6 +207,7 @@ export async function checkZr(wilayas, communes) {
   credentials();
   const [territories, hubs, stateId, { rates = [] }] = await Promise.all([
     getTerritories(), getHubs(), getReadyState(), call('GET', '/delivery-pricing/rates'),
+    findByReference('laila-0', '0550000000'), // même recherche qu'avant chaque envoi
   ]);
   const priceOf = (rate, type) => {
     const p = rate?.deliveryPrices?.find(d => d.deliveryType === type);
@@ -211,13 +215,17 @@ export async function checkZr(wilayas, communes) {
     return value > 0 ? Number(value) : null;
   };
   const rateById = new Map(rates.map(r => [r.toTerritoryId, r]));
-  const missing_wilayas = [], unknown_communes = [], prices = [];
+  const missing_wilayas = [], unknown_communes = [], similar_communes = [], prices = [];
   for (const w of wilayas) {
     const wilaya = findWilaya(territories, w.id, w.name);
     if (!wilaya) { missing_wilayas.push(w.name); continue; }
     const zrCommunes = territories.filter(t => t.parentId === wilaya.id);
     const site = communes.filter(c => c.wilaya_id === w.id).map(c => c.name);
-    for (const name of site) if (!findCommune(zrCommunes, name, site)) unknown_communes.push(`${name} (${w.name})`);
+    for (const name of site) {
+      const found = findCommune(zrCommunes, name, site);
+      if (!found) unknown_communes.push(`${name} (${w.name})`);
+      else if (found.approx) similar_communes.push(`${name} → ${found.territory.name} (${w.name})`);
+    }
 
     // Le prix le plus cher de la wilaya : c'est lui qui peut faire perdre de l'argent.
     const max = type => {
@@ -227,5 +235,5 @@ export async function checkZr(wilayas, communes) {
     const row = { id: w.id, name: w.name, home: Number(w.home_shipping_price), zr_home: max('home'), desk: Number(w.desk_shipping_price), zr_desk: max('pickup-point') };
     if ((row.zr_home !== null && row.zr_home !== row.home) || (row.zr_desk !== null && row.zr_desk !== row.desk)) prices.push(row);
   }
-  return { hubs: hubs.length, ready_state: !!stateId, has_rates: rates.length > 0, missing_wilayas, unknown_communes, prices };
+  return { hubs: hubs.length, ready_state: !!stateId, has_rates: rates.length > 0, missing_wilayas, unknown_communes, similar_communes, prices };
 }

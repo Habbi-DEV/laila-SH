@@ -24,7 +24,10 @@ export function fakeZr() {
     if (path === '/territories/search') return page(zr.territories, b);
     if (path === '/hubs/search') return page(zr.hubs, b);
     if (path === '/workflows/search') return page([{ id: 'f', isDefault: true, states: [{ id: 'state-new', name: 'commande_recue' }, { id: 'state-ready', name: 'pret_a_expedier' }] }], b);
-    if (path === '/parcels/search') return page(zr.parcels.filter(p => p.externalId === b.advancedFilter.filters[0].value), b);
+    if (path === '/parcels/search') {
+      if (b.advancedFilter || b.advancedSearch?.fields.join() !== 'customer.phone.number1') return invalid('Recherche non documentée');
+      return page(zr.parcels.filter(p => p.customer.phone.number1.includes(b.advancedSearch.keyword)), b);
+    }
     if (path === '/delivery-pricing/rates') {
       const prices = (home, desk) => [{ deliveryType: 'home', price: home }, { deliveryType: 'pickup-point', price: desk }, { deliveryType: 'return', price: 200 }];
       return Response.json({ rates: [{ toTerritoryId: 'c-bez', deliveryPrices: prices(600, 400) }, { toTerritoryId: 'c-reg', deliveryPrices: prices(650, 400) }] });

@@ -22,6 +22,7 @@ export interface CarrierCheck {
   has_rates: boolean;
   missing_wilayas: string[];
   unknown_communes: string[];
+  similar_communes: string[];
   prices: { id: number; name: string; home: number; zr_home: number | null; desk: number; zr_desk: number | null }[];
 }
 
