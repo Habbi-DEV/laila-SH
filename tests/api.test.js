@@ -174,6 +174,11 @@ test('expédition : sans configuration ou en cas de refus, rien ne change', asyn
   state.user = ADMIN;
   assert.equal((await ship(body.id)).code, 503);
   const zr = connectZr(t);
+  process.env.ZR_API_KEY = '••••jwZN';
+  assert.match((await ship(body.id)).body.error, /mal copiée/);
+  process.env.ZR_API_KEY = ' k\n\u200b';
+  zr.fail = () => { throw new DOMException('x', 'TimeoutError'); };
+  assert.match((await ship(body.id)).body.error, /trop de temps/);
   for (const [status, text] of [[401, /token/], [403, /ZR_TENANT_ID/]]) {
     zr.fail = () => new Response('', { status });
     const r = await ship(body.id);
