@@ -9,6 +9,13 @@ import { normalizePhone } from '../../lib/phone';
 import { usePageMeta } from '../../lib/usePageMeta';
 import type { Wilaya, Commune } from '../../lib/types';
 
+// Wilayas créées en 2026 (69 au total). ZR Express classe encore leurs communes sous
+// l'ancienne wilaya : le client les trouve par leur nom, la commande garde l'ancienne.
+const NEW_WILAYAS: [name: string, parentId: number][] = [
+  ['Aflou', 3], ['Aïn Oussera', 17], ['Barika', 5], ['Bir El Ater', 12], ['Bou Saâda', 28], ['El Abiodh Sidi Cheikh', 32],
+  ['El Aricha', 13], ['El Kantara', 7], ['Ksar Chellala', 14], ['Ksar El Boukhari', 26], ['Messaad', 17],
+];
+
 export default function Checkout() {
   const navigate = useNavigate();
   usePageMeta('Finaliser la commande');
@@ -36,6 +43,8 @@ export default function Checkout() {
   });
   
   const [loading, setLoading] = useState(false);
+  // « 28 », ou « 28:Bou Saâda » pour une nouvelle wilaya rattachée à la 28.
+  const [wilayaId, newWilaya] = form.wilaya_id.split(':');
   const [err, setErr] = useState('');
 
   // جلب الولايات عبر OrdersAPI
@@ -49,15 +58,15 @@ export default function Checkout() {
   useEffect(() => {
     setForm(f => ({ ...f, commune_id: '' }));
     setCommunes([]);
-    if (!form.wilaya_id) return;
+    if (!wilayaId) return;
     setCommunesLoading(true);
-    OrdersAPI.getCommunes(form.wilaya_id)
+    OrdersAPI.getCommunes(wilayaId)
       .then(setCommunes)
       .catch(() => setErr('Impossible de charger les communes. Choisissez à nouveau votre wilaya.'))
       .finally(() => setCommunesLoading(false));
-  }, [form.wilaya_id]);
+  }, [wilayaId]);
 
-  const selectedWilaya = wilayas.find(w => w.id === Number(form.wilaya_id));
+  const selectedWilaya = wilayas.find(w => w.id === Number(wilayaId));
   const shippingPrice = selectedWilaya
     ? (form.delivery_type === 'desk' ? selectedWilaya.desk_shipping_price : selectedWilaya.home_shipping_price)
     : 0;
@@ -102,7 +111,7 @@ export default function Checkout() {
         city: selectedCommune?.name || '',
         commune_id: Number(form.commune_id),
         items,
-        wilaya_id: Number(form.wilaya_id),
+        wilaya_id: Number(wilayaId),
         wilaya_name: selectedWilaya?.name || '',
         delivery_type: form.delivery_type,
         payment_method: 'cod',
@@ -149,8 +158,14 @@ export default function Checkout() {
                 className="w-full h-12 pl-10 pr-4 rounded-xl border border-bordergray bg-white text-base focus:border-burgundy outline-none appearance-none">
                 <option value="" disabled>Choisir votre wilaya</option>
                 {wilayas.map(w => <option key={w.id} value={w.id}>{w.id} — {w.name}</option>)}
+                {wilayas.length > 0 && (
+                  <optgroup label="Nouvelles wilayas">
+                    {NEW_WILAYAS.filter(([, parent]) => wilayas.some(w => w.id === parent)).map(([name, parent]) => <option key={name} value={`${parent}:${name}`}>{name}</option>)}
+                  </optgroup>
+                )}
               </select>
             </div>
+            {newWilaya && selectedWilaya && <p className="mt-1.5 text-xs text-ink/70">Pour la livraison, {newWilaya} est encore rattachée à {selectedWilaya.name}. Choisissez votre commune ci-dessous.</p>}
           </div>
           <div>
             <label className="text-xs text-ink/60 mb-1.5 block" htmlFor="commune">Commune</label>
