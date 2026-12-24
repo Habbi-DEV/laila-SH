@@ -5,4 +5,4 @@ Disallow: /checkout
 Disallow: /order
 Disallow: /api/
 
-Sitemap: https://laila-sh-v86w.vercel.app/sitemap.xml
+Sitemap: https://lailashoes.com/sitemap.xml
