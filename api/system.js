@@ -3,6 +3,7 @@ import { requireAdmin } from './_utils/verify-admin.js';
 import { HttpError, sendError } from './_utils/http.js';
 import { fetchAll, logEvent } from './_utils/events.js';
 import { productsTotal } from './_utils/pricing.js';
+import { findChat, sendTest, telegramStatus, testChat } from './_utils/telegram.js';
 
 const TZ = 'Africa/Algiers';
 const DAY = 86_400_000;
@@ -117,6 +118,20 @@ export default async function handler(req, res) {
       const { data, error } = await supabase.from('admin_events').select('*').order('created_at', { ascending: false }).limit(100);
       if (error) throw error;
       return res.status(200).json(data);
+    }
+    if (type === 'telegram' && req.method === 'GET') return res.status(200).json(await telegramStatus(admin));
+    if (type === 'telegram' && req.method === 'POST') {
+      const action = String(req.body?.action || '');
+      if (action === 'test') await testChat();
+      else if (action === 'off') {
+        if (!await logEvent(admin, 'telegram.off')) throw new Error('telegram.off non enregistré');
+      } else if (action === 'link') {
+        const lang = req.body.lang === 'fr' ? 'fr' : 'ar';
+        const chat = await findChat(admin);
+        if (!await logEvent(admin, 'telegram.link', { target: chat.name, detail: { ...chat, lang } })) throw new Error('telegram.link non enregistré');
+        await sendTest(chat, lang);
+      } else throw new HttpError(400, 'Action inconnue');
+      return res.status(200).json({ ok: true });
     }
     // Connexion et réglages de sécurité, faits directement auprès de Supabase Auth.
     if (req.method === 'POST' && type === 'security') {

@@ -16,6 +16,7 @@ import type {
 // 1. الأساسيات (Core Fetch Wrappers)
 // ==========================================
 
+export interface TelegramStatus { ready: boolean; linked: boolean; name?: string | null; bot?: string; url?: string }
 export interface CarrierHub { id: string; name: string; district: string; street: string }
 export interface CarrierCheck {
   hubs: number;
@@ -222,5 +223,7 @@ export const SystemAPI = {
   getStats: (days: number) => api<Stats>(`/api/system?type=stats&days=${days}`),
   getPending: () => api<{ pending: number }>('/api/system?type=pending'),
   getEvents: () => api<AdminEvent[]>('/api/system?type=events'),
+  getTelegram: () => api<TelegramStatus>('/api/system?type=telegram'),
+  telegram: (action: 'link' | 'test' | 'off', lang?: string) => api('/api/system?type=telegram', { method: 'POST', ...jbody({ action, lang }) }),
   logSecurity: (action: 'login' | 'password' | 'mfa_on' | 'mfa_off') => api('/api/system?type=security', { method: 'POST', ...jbody({ action }) }),
 };

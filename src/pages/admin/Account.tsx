@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import AdminShell from '../../components/admin/AdminShell';
 import PasswordForm from '../../components/admin/PasswordForm';
+import TelegramAlerts from '../../components/admin/TelegramAlerts';
 import TwoStep from '../../components/admin/TwoStep';
 import { Btn, Card, Notice, PageHead, type Msg } from '../../components/admin/ui';
 import { useAuth } from '../../contexts/AuthContext';
@@ -41,6 +42,7 @@ export default function AdminAccount() {
       <Notice msg={msg} onClose={() => setMsg(null)} />
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 items-start">
         <div className="space-y-4">
+          <TelegramAlerts onChange={load} />
           <TwoStep />
           <Card><h2 className="text-lg mb-4">{t('Changer le mot de passe', 'تغيير كلمة المرور')}</h2>
             <PasswordForm askCurrent onDone={o => { setMsg({ ok: true, text: `${t('Mot de passe changé.', 'غُيّرت كلمة المرور.')}${o ? ` ${t('Vos autres appareils ont été déconnectés.', 'سُجّل خروج أجهزتك الأخرى.')}` : ''}` }); load(); window.scrollTo(0, 0); }} /></Card>
