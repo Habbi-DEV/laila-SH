@@ -1,14 +1,16 @@
+import { MapPin } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import Page from '../../components/customer/Page';
 import TrustBoxes from '../../components/customer/TrustBoxes';
 import WhatsAppButton from '../../components/customer/WhatsAppButton';
 import { DELIVERY_AR, DELIVERY_FR } from '../../components/customer/DeliveryPromise';
+import { MAP, SOCIAL } from '../../lib/contact';
 import { useLang } from '../../lib/i18n';
 import { usePageMeta } from '../../lib/usePageMeta';
 
 export default function About() {
   const { t } = useLang();
-  const intro = t('Laila Shoes est une boutique en ligne algérienne de chaussures et de sacs pour femme.', 'Laila Shoes متجر جزائري على الإنترنت للأحذية والحقائب النسائية.');
+  const intro = t('Laila Shoes vend des chaussures et des sacs pour femme, en magasin à Sidi Bel Abbès et en ligne.', 'يبيع Laila Shoes الأحذية والحقائب النسائية، في محله بسيدي بلعباس وعلى الإنترنت.');
   usePageMeta(t('Qui sommes-nous', 'من نحن'), intro);
   const steps = [
     [t('Vous choisissez', 'تختار'), t('Le modèle, la couleur et la pointure. Pas de compte à créer.', 'الموديل واللون والمقاس. لا تحتاج إلى إنشاء حساب.')],
@@ -30,6 +32,15 @@ export default function About() {
           </li>
         ))}
       </ol>
+      <h2 className="mt-9 mb-3 text-[20px] font-bold">{t('Notre magasin', 'محلنا')}</h2>
+      <a href={MAP} target="_blank" rel="noopener noreferrer" className="tap rounded-[18px] bg-lavender p-4 flex items-center gap-3">
+        <span aria-hidden className="w-11 h-11 shrink-0 rounded-full bg-white text-burgundy flex items-center justify-center"><MapPin size={21} /></span>
+        <span className="min-w-0"><b className="block text-[16px]">{t('Sidi Bel Abbès', 'سيدي بلعباس')}</b><span className="block text-[14px] font-semibold text-burgundy">{t('Voir sur Google Maps', 'افتح الموقع في خرائط Google')}</span></span>
+      </a>
+      <h2 className="mt-9 mb-3 text-[20px] font-bold">{t('Suivez-nous', 'تابعنا')}</h2>
+      <div className="grid grid-cols-2 gap-3">
+        {SOCIAL.map(s => <a key={s.url} href={s.url} target="_blank" rel="noopener noreferrer" className="tap h-12 rounded-full border border-burgundy text-burgundy text-[15px] font-semibold flex items-center justify-center">{t(s.fr, s.ar)}</a>)}
+      </div>
       <Link to="/shop" className="tap store-main mt-8 h-12 rounded-full text-[16px] font-semibold flex items-center justify-center">{t('Voir la boutique', 'تصفّح المتجر')}</Link>
       <WhatsAppButton message={t('Bonjour, j’ai une question.', 'السلام عليكم، عندي سؤال.')} />
     </Page>
