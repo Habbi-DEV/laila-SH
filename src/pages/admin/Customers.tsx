@@ -71,7 +71,7 @@ export default function AdminCustomers() {
               <li key={c.phone}>
                 <button type="button" onClick={() => { setPhone(c.phone); setNotes(c.notes || ''); setMsg(null); }} className={`tap w-full h-full bg-white rounded-[20px] border shadow-soft p-4 text-start ${c.is_blacklisted ? 'border-rose/50' : 'border-bordergray/70'}`}>
                   <span className="flex items-start justify-between gap-3">
-                    <span className="min-w-0"><b className="block text-[17px] truncate"><bdi>{c.name || c.phone}</bdi></b><span className="text-sm text-ink/70"><bdi dir="ltr">{c.phone}</bdi>{c.city && <> · <bdi>{c.city}</bdi></>}</span></span>
+                    <span className="min-w-0"><b className="block text-[17px] truncate"><bdi className="cut">{c.name || c.phone}</bdi></b><span className="text-sm text-ink/70"><bdi dir="ltr">{c.phone}</bdi>{c.city && <> · <bdi>{c.city}</bdi></>}</span></span>
                     {c.is_blacklisted && <span className="inline-flex items-center gap-1 rounded-full px-2.5 h-6 text-xs font-semibold bg-rose/10 text-rose shrink-0"><ShieldAlert size={12} aria-hidden /> {t('Bloqué', 'محظور')}</span>}
                   </span>
                   <span className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-sm">

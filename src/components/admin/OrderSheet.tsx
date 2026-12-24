@@ -156,7 +156,7 @@ export default function OrderSheet({ order: o, siblings, onClose, onEdit, refres
             {(o.items || []).map((i, k) => (
               <li key={k} className="flex items-center gap-3">
                 <span className="w-14 h-14 shrink-0 rounded-[12px] overflow-hidden bg-lavender">{i.image && <img src={i.image} alt="" className="w-full h-full object-cover" />}</span>
-                <span className="flex-1 min-w-0"><span className="block font-medium truncate"><bdi>{i.name}</bdi></span><span className="block text-sm text-ink/75"><bdi>{i.colorName}</bdi> · <b><bdi>{sizeLabel(i.size, t)}</bdi></b> · <bdi dir="ltr">× {i.qty}</bdi></span></span>
+                <span className="flex-1 min-w-0"><span className="block font-medium truncate"><bdi className="cut">{i.name}</bdi></span><span className="block text-sm text-ink/75"><bdi>{i.colorName}</bdi> · <b><bdi>{sizeLabel(i.size, t)}</bdi></b> · <bdi dir="ltr">× {i.qty}</bdi></span></span>
                 <bdi className="font-semibold">{da(i.qty * i.price)}</bdi>
               </li>
             ))}

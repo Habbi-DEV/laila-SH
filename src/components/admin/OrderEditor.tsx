@@ -134,7 +134,7 @@ export default function OrderEditor({ order: opened, onClose, onSaved }: { order
                 const sizes = (variants.get(l.variantId)?.sizes || [{ size: l.size, stock: 0 }]).filter(s => s.size === l.size || available(l.variantId, s.size) > 0);
                 return (
                   <li key={`${l.variantId}-${l.size}`} className="rounded-[16px] border border-bordergray p-3">
-                    <div className="flex items-center gap-2"><span className="flex-1 min-w-0"><b className="block truncate"><bdi>{l.name}</bdi></b><span className="text-sm text-ink/70"><bdi>{l.colorName}</bdi> · <bdi>{da(l.price)}</bdi></span></span><IconBtn label={t('Retirer', 'حذف')} icon={Trash2} onClick={() => setLines(x => x.filter((_, k) => k !== i))} /></div>
+                    <div className="flex items-center gap-2"><span className="flex-1 min-w-0"><b className="block truncate"><bdi className="cut">{l.name}</bdi></b><span className="text-sm text-ink/70"><bdi>{l.colorName}</bdi> · <bdi>{da(l.price)}</bdi></span></span><IconBtn label={t('Retirer', 'حذف')} icon={Trash2} onClick={() => setLines(x => x.filter((_, k) => k !== i))} /></div>
                     <div className="flex items-center gap-2 mt-1.5">
                       <select aria-label={t('Taille', 'المقاس')} value={l.size} onChange={e => change(i, { size: e.target.value, qty: Math.min(l.qty, available(l.variantId, e.target.value)) })} className={`${inputLook} flex-1`}>
                         {sizes.filter(s => s.size === l.size || !lines.some(x => x.variantId === l.variantId && x.size === s.size)).map(s => <option key={s.size} value={s.size}>{sizeLabel(s.size, t)}</option>)}

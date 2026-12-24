@@ -29,8 +29,8 @@ export default function OrderCard({ order: o }: { order: TrackedOrder }) {
       <div className="mt-3 space-y-1">
         {o.items.map((i, idx) => (
           <div key={idx} className="flex justify-between text-[14px] text-[#444]">
-            <span className="flex-1 pe-2"><bdi>{i.name}</bdi> · <bdi>{i.colorName}</bdi> · <bdi>{sizeLabel(i.size, t)}</bdi> · <bdi dir="ltr">× {i.qty}</bdi></span>
-            <span dir="ltr">{(i.qty * i.price).toFixed(0)} DA</span>
+            <span className="flex-1 min-w-0 [overflow-wrap:anywhere] pe-2"><bdi>{i.name}</bdi> · <bdi>{i.colorName}</bdi> · <bdi>{sizeLabel(i.size, t)}</bdi> · <bdi dir="ltr">× {i.qty}</bdi></span>
+            <span dir="ltr" className="shrink-0">{(i.qty * i.price).toFixed(0)} DA</span>
           </div>
         ))}
         <div className="flex justify-between text-[14px] text-[#444]">

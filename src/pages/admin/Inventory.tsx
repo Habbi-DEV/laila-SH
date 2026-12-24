@@ -100,7 +100,7 @@ export default function AdminInventory() {
             <Card key={p.id}>
               <div className="flex items-center gap-3">
                 <span className="w-14 h-14 shrink-0 rounded-[14px] overflow-hidden bg-lavender flex items-center justify-center text-burgundy/40">{p.cover_image ? <img src={p.cover_image} alt="" loading="lazy" className="w-full h-full object-cover" /> : <Package size={20} />}</span>
-                <div className="flex-1 min-w-0"><h2 className="text-base truncate"><bdi>{p.name}</bdi></h2><p className="text-sm text-ink/70">{t(p.category_name || '', categoryAr(p.category_name || ''))}{p.status === 'draft' && ` · ${t('Masqué', 'مخفي')}`}</p></div>
+                <div className="flex-1 min-w-0"><h2 className="text-base truncate"><bdi className="cut">{p.name}</bdi></h2><p className="text-sm text-ink/70">{t(p.category_name || '', categoryAr(p.category_name || ''))}{p.status === 'draft' && ` · ${t('Masqué', 'مخفي')}`}</p></div>
                 <b className={total(p) ? '' : 'text-rose'}>{total(p) ? t(`${total(p)} pièces`, `${total(p)} قطعة`) : t('Épuisé', 'نفد')}</b>
               </div>
               {p.variants.map(v => {

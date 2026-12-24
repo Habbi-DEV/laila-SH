@@ -102,7 +102,7 @@ export default function AdminDashboard() {
             <Card>
               <h2 className="text-lg mb-3">{t('Meilleures ventes', 'الأكثر مبيعًا')}</h2>
               {!stats.top_products.length ? none : <ul className="space-y-3">{stats.top_products.map(x => (
-                <li key={x.name} className="flex items-center gap-3"><Thumb src={x.image} /><span className="flex-1 min-w-0 truncate font-medium"><bdi>{x.name}</bdi></span><span className="text-end text-sm"><b className="block"><bdi>{da(x.sales)}</bdi></b>{t(`${x.qty} vendu(s)`, `العدد: ${x.qty}`)}</span></li>
+                <li key={x.name} className="flex items-center gap-3"><Thumb src={x.image} /><span className="flex-1 min-w-0 truncate font-medium"><bdi className="cut">{x.name}</bdi></span><span className="text-end text-sm"><b className="block"><bdi>{da(x.sales)}</bdi></b>{t(`${x.qty} vendu(s)`, `العدد: ${x.qty}`)}</span></li>
               ))}</ul>}
             </Card>
             <Card>
@@ -118,7 +118,7 @@ export default function AdminDashboard() {
               <div className="flex justify-between items-center mb-2"><h2 className="text-lg">{t('Dernières commandes', 'آخر الطلبات')}</h2><Link to="/admin/orders" className="tap h-11 flex items-center text-sm font-semibold text-burgundy">{t('Tout voir', 'عرض الكل')}</Link></div>
               {!stats.recent_orders.length ? none : <ul className="divide-y divide-bordergray">{stats.recent_orders.map(o => (
                 <li key={o.id}><Link to={`/admin/orders?open=${o.id}`} className="flex items-center gap-3 py-3">
-                  <span className="flex-1 min-w-0"><span className="block font-medium truncate"><bdi>{o.customer_name}</bdi></span><span className="block text-sm text-ink/70 truncate"><bdi>{o.city}</bdi> · {ago(o.created_at)}</span></span>
+                  <span className="flex-1 min-w-0"><span className="block font-medium truncate"><bdi className="cut">{o.customer_name}</bdi></span><span className="block text-sm text-ink/70 truncate"><bdi>{o.city}</bdi> · {ago(o.created_at)}</span></span>
                   <span className="flex flex-col items-end gap-1"><b className="text-[15px]"><bdi>{da(Number(o.total))}</bdi></b><StatusBadge status={o.status} /></span>
                 </Link></li>
               ))}</ul>}
@@ -126,7 +126,7 @@ export default function AdminDashboard() {
             <Card>
               <div className="flex justify-between items-center mb-2"><h2 className="text-lg">{t('Stock faible', 'مخزون قليل')}</h2><Link to="/admin/inventory?show=low" className="tap h-11 flex items-center text-sm font-semibold text-burgundy">{t('Tout voir', 'عرض الكل')}</Link></div>
               {!stats.low_stock.length ? <p className="py-6 text-center text-[15px] text-ink/70">{t('Tous les produits en ligne ont du stock', 'كل المنتجات المعروضة متوفرة')}</p> : <ul className="space-y-3">{stats.low_stock.map(x => (
-                <li key={x.id}><Link to={`/admin/inventory?q=${encodeURIComponent(x.name)}`} className="flex items-center gap-3"><Thumb src={x.image} /><span className="flex-1 min-w-0 truncate font-medium"><bdi>{x.name}</bdi></span><b className={x.stock ? 'text-[#7A4B00]' : 'text-rose'}>{x.stock ? t(`${x.stock} restant(s)`, `بقي ${x.stock}`) : t('Épuisé', 'نفد')}</b></Link></li>
+                <li key={x.id}><Link to={`/admin/inventory?q=${encodeURIComponent(x.name)}`} className="flex items-center gap-3"><Thumb src={x.image} /><span className="flex-1 min-w-0 truncate font-medium"><bdi className="cut">{x.name}</bdi></span><b className={x.stock ? 'text-[#7A4B00]' : 'text-rose'}>{x.stock ? t(`${x.stock} restant(s)`, `بقي ${x.stock}`) : t('Épuisé', 'نفد')}</b></Link></li>
               ))}</ul>}
             </Card>
           </div>

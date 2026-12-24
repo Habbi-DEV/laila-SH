@@ -175,7 +175,7 @@ export default function ProductPage() {
             )}
           </div>
           <div className="mt-[3px] flex items-start justify-between gap-3">
-            <h1 lang="fr" className="text-[24px] font-bold leading-[26px] tracking-normal!">{product.name}</h1>
+            <h1 lang="fr" className="min-w-0 [overflow-wrap:anywhere] text-[24px] font-bold leading-[26px] tracking-normal!">{product.name}</h1>
             <p dir="ltr" className={`shrink-0 flex items-baseline gap-1 leading-[26px] ${product.name.length > 14 ? 'flex-col items-end gap-0' : 'max-[380px]:flex-col max-[380px]:items-end max-[380px]:gap-0'}`}>
               <span className="text-[26px] font-bold text-burgundy whitespace-nowrap">{final.toFixed(0)} DA</span>
               {oldPrice > final && <span className="text-[15px] leading-[18px] font-medium text-[#555] line-through whitespace-nowrap">{oldPrice.toFixed(0)} DA</span>}

@@ -79,7 +79,7 @@ export default function AdminProducts() {
                   {p.cover_image ? <img src={p.cover_image} alt="" loading="lazy" className="w-full h-full object-cover" /> : <Package size={24} />}
                 </Link>
                 <div className="flex-1 min-w-0">
-                  <p className="font-semibold truncate"><bdi>{p.name}</bdi></p>
+                  <p className="font-semibold truncate"><bdi className="cut">{p.name}</bdi></p>
                   <p className="text-sm text-ink/70 truncate">{t(p.category_name || '', categoryAr(p.category_name))}</p>
                   <p className="mt-1 flex flex-wrap items-baseline gap-x-2 text-[15px]">
                     <b className="text-burgundy"><bdi>{da(effectivePrice(Number(p.price), Number(p.discount || 0)))}</bdi></b>
