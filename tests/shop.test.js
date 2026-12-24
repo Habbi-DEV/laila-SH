@@ -57,6 +57,17 @@ test('code inconnu, expiré ou changé : refusé sans toucher au stock', async (
   assert.equal(db.product_variants[0].sizes[0].stock, 5);
 });
 
+test('case code promo masquée : codes gardés mais refusés', async () => {
+  const saved = await call(shop, 'PUT', { type: 'settings' }, { ...SAVE, promo_on: false }, true);
+  assert.equal(saved.body.promos.length, 1);
+  assert.equal((await call(shop, 'GET', { type: 'settings' })).body.promo, false);
+  assert.equal((await call(shop, 'POST', { type: 'promo' }, { code: 'LAILA10' })).code, 409);
+  assert.equal((await place({ promo: { code: 'LAILA10', percent: 10 } })).code, 409);
+  assert.equal((await place()).code, 201);
+  await call(shop, 'PUT', { type: 'settings' }, { ...SAVE, promo_on: true }, true);
+  assert.equal((await call(shop, 'GET', { type: 'settings' })).body.promo, true);
+});
+
 test('livraison offerte : à partir du montant, après le rabais ; retirée, la cliente le voit d’abord', async () => {
   settings({ free_from: 4500, promos: [{ code: 'DIX', percent: 10, until: '' }] });
   assert.equal((await place({ shipping_price: 0 })).body.total, 4500);

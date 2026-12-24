@@ -1,7 +1,7 @@
 import supabase from './db-client.js';
 import { HttpError } from './http.js';
 
-const EMPTY = { free_from: 0, meta_pixel: '', tiktok_pixel: '', promos: [] };
+const EMPTY = { free_from: 0, meta_pixel: '', tiktok_pixel: '', promo_on: true, promos: [] };
 const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Algiers' }).format(new Date());
 export const cleanCode = v => String(v ?? '').trim().toUpperCase().slice(0, 30);
 
@@ -14,12 +14,12 @@ export async function readSettings() {
 const active = p => !p.until || p.until >= today();
 export const publicSettings = s => ({
   free_from: s.free_from, meta_pixel: s.meta_pixel, tiktok_pixel: s.tiktok_pixel,
-  promo: s.promos.some(active), // les codes eux-mêmes ne sont jamais envoyés
+  promo: s.promo_on && s.promos.some(active), // les codes eux-mêmes ne sont jamais envoyés
 });
 
 export function findPromo(settings, code) {
   const promo = settings.promos.find(p => p.code === cleanCode(code));
-  if (!promo || !active(promo)) throw new HttpError(409, 'Ce code promo n’est pas valable.', { code: 'PROMO_INVALID' });
+  if (!settings.promo_on || !promo || !active(promo)) throw new HttpError(409, 'Ce code promo n’est pas valable.', { code: 'PROMO_INVALID' });
   return promo;
 }
 
@@ -43,5 +43,5 @@ export function validateSettings(b) {
     return { code, percent, until };
   });
   if (new Set(promos.map(p => p.code)).size !== promos.length) throw new HttpError(400, 'Code promo en double.');
-  return { free_from, meta_pixel, tiktok_pixel, promos };
+  return { free_from, meta_pixel, tiktok_pixel, promo_on: b.promo_on !== false, promos };
 }

@@ -134,7 +134,7 @@ export const BAG_SIZES = ['Unique'];
 
 // --- Administration ---
 
-export interface ManagedSettings { free_from: number; meta_pixel: string; tiktok_pixel: string; promos: (Promo & { until: string })[] }
+export interface ManagedSettings { free_from: number; meta_pixel: string; tiktok_pixel: string; promo_on: boolean; promos: (Promo & { until: string })[] }
 export interface AdminReview extends Review { product_id: number; order_id: number; approved: boolean; product_name: string }
 
 export interface OrderDraft {
