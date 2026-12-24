@@ -65,6 +65,11 @@ export default function AdminOffers() {
             <Card>
               <h2 className="text-lg">{t('Codes promo', 'أكواد التخفيض')}</h2>
               <p className="text-[15px] text-ink/75 mt-1 mb-3">{t('Le rabais s’ajoute à la remise déjà affichée sur le produit. Un code peut servir plusieurs fois.', 'يُضاف التخفيض إلى التخفيض المعروض على المنتج. يمكن استعمال الكود أكثر من مرة.')}</p>
+              <button type="button" role="switch" aria-checked={form.promo_on} onClick={() => set({ promo_on: !form.promo_on })} className="mb-3 w-full flex items-center gap-3 text-start min-h-12">
+                <span className="flex-1 min-w-0"><b className="block text-[15px]">{t('Case « code promo » dans la commande', 'خانة كود التخفيض في صفحة الطلب')}</b>
+                  <span className="block text-[13px] text-ink/70">{!form.promo_on ? t('Masquée. Vos codes sont gardés mais ne marchent plus.', 'مخفية. أكوادك محفوظة لكنها لا تعمل.') : t('Visible dès qu’un code est valable.', 'تظهر عند وجود كود صالح.')}</span></span>
+                <span aria-hidden className={`shrink-0 w-12 h-7 rounded-full p-1 flex transition-colors ${form.promo_on ? 'bg-burgundy justify-end' : 'bg-ink/30'}`}><span className="w-5 h-5 rounded-full bg-white" /></span>
+              </button>
               <ul className="space-y-3">
                 {form.promos.map((p, i) => (
                   <li key={i} className="rounded-[16px] bg-softgray p-3">
