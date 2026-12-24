@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import AdminShell from '../../components/admin/AdminShell';
+import InstallCard from '../../components/admin/InstallCard';
 import PasswordForm from '../../components/admin/PasswordForm';
 import TelegramAlerts from '../../components/admin/TelegramAlerts';
 import TwoStep from '../../components/admin/TwoStep';
@@ -44,6 +45,7 @@ export default function AdminAccount() {
         <div className="space-y-4">
           <TelegramAlerts onChange={load} />
           <TwoStep />
+          <InstallCard />
           <Card><h2 className="text-lg mb-4">{t('Changer le mot de passe', 'تغيير كلمة المرور')}</h2>
             <PasswordForm askCurrent onDone={o => { setMsg({ ok: true, text: `${t('Mot de passe changé.', 'غُيّرت كلمة المرور.')}${o ? ` ${t('Vos autres appareils ont été déconnectés.', 'سُجّل خروج أجهزتك الأخرى.')}` : ''}` }); load(); window.scrollTo(0, 0); }} /></Card>
           <Card><h2 className="text-lg">{t('Autres appareils', 'الأجهزة الأخرى')}</h2><p className="text-[15px] text-ink/75 mt-1 mb-4">{t('Un téléphone perdu ou un ordinateur partagé ? Déconnectez tout sauf cet appareil.', 'ضاع هاتفك أو دخلت من جهاز مشترك؟ أخرج كل الأجهزة ما عدا هذا.')}</p>

@@ -8,6 +8,9 @@ import ProductHeader from '../../components/customer/ProductHeader';
 import { CartIcon, HeartIcon, TagIcon } from '../../components/customer/ProductIcons';
 import QtyPill from '../../components/customer/QtyPill';
 import TrustBoxes from '../../components/customer/TrustBoxes';
+import DeliveryPromise from '../../components/customer/DeliveryPromise';
+import JsonLd from '../../components/customer/JsonLd';
+import RelatedProducts from '../../components/customer/RelatedProducts';
 import SizeGuide from '../../components/customer/SizeGuide';
 import OrderForm from '../../components/customer/OrderForm';
 import WhatsAppButton from '../../components/customer/WhatsAppButton';
@@ -16,6 +19,7 @@ import { ProductDetailSkeleton } from '../../components/customer/Skeleton';
 import { ProductsAPI } from '../../lib/api';
 import { addToCart, effectivePrice, maxQtyOf } from '../../lib/cart';
 import { toggleFavorite, useFavorites } from '../../lib/favorites';
+import { descriptionIn } from '../../lib/description';
 import { categoryAr, tr, useLang } from '../../lib/i18n';
 import { catalogError } from '../../lib/orderError';
 import { isEu, sizeLabel } from '../../lib/sizes';
@@ -33,7 +37,8 @@ export default function ProductPage() {
   const [selSize, setSelSize] = useState<string | null>(null);
   const [added, setAdded] = useState(false);
   const [shared, setShared] = useState(false);
-  usePageMeta(product?.name, product?.description);
+  const description = descriptionIn(lang, product?.description);
+  usePageMeta(product?.name, description);
   const sizeRef = useRef<HTMLDivElement>(null);
   const formRef = useRef<HTMLDivElement>(null);
   const photoRef = useRef<HTMLDivElement>(null);
@@ -143,7 +148,7 @@ export default function ProductPage() {
   if (!product) return null;
 
   const oldPrice = Number(product.price);
-  const longText = (product.description || '').length > 140 || (product.description || '').split('\n').length > 3;
+  const longText = description.length > 140 || description.split('\n').length > 3;
 
   const favoriteButton = () => toggleFavorite(product.id);
   const euSizes = (variant?.sizes || []).map(x => x.size).filter(isEu);
@@ -219,15 +224,16 @@ export default function ProductPage() {
             </div>
           )}
 
-          {product.description && (
+          {description && (
             <div className="mt-[14px]">
               <h2 className="sr-only">{t('Description', 'وصف المنتج')}</h2>
-              <p dir="auto" className={`${/[\u0600-\u06FF]/.test(product.description) ? 'leading-[22px]' : 'tight leading-[16.6px]'} text-[14px] text-[#333] whitespace-pre-line ${longText && !fullText ? 'line-clamp-2' : ''}`}>{product.description}</p>
+              <p dir="auto" className={`${/[\u0600-\u06FF]/.test(description) ? 'leading-[22px]' : 'tight leading-[16.6px]'} text-[14px] text-[#333] whitespace-pre-line ${longText && !fullText ? 'line-clamp-2' : ''}`}>{description}</p>
               {longText && <button aria-expanded={fullText} onClick={() => setFullText(!fullText)} className="relative block text-[14px] leading-[17px] font-bold text-burgundy after:absolute after:-inset-2">{fullText ? t('Réduire', 'إخفاء') : t('Lire la suite', 'اقرأ المزيد')}</button>}
             </div>
           )}
 
           <TrustBoxes className="mt-[15px]" />
+          <DeliveryPromise shoes={euSizes.length > 0} className="mt-3" />
 
           {totalStock > 0 && (
             <div ref={formRef} dir={dir} className="mt-9 scroll-mt-28">
@@ -254,7 +260,16 @@ export default function ProductPage() {
             </button>
           </div>
         </div>
+        <RelatedProducts product={product} className="mt-9 px-[23px] md:px-0 md:mt-4 md:col-span-2" />
       </main>
+      <JsonLd data={{
+        '@type': 'Product', name: product.name, description: description || undefined, sku: String(product.id),
+        image: variants.flatMap(v => v.images),
+        offers: {
+          '@type': 'Offer', url: `${window.location.origin}/product/${product.id}`, price: final, priceCurrency: 'DZD',
+          availability: `https://schema.org/${variants.some(v => v.sizes.some(s => Number(s.stock) > 0)) ? 'InStock' : 'OutOfStock'}`,
+        },
+      }} />
 
       <div lang={lang} inert={formVisible} className={`fixed bottom-0 inset-x-0 z-40 bg-[#F6F2FC] pb-[env(safe-area-inset-bottom)] transition-transform ${formVisible ? 'translate-y-[120%]' : ''}`}>
         {err && <p role="alert" dir={dir} className="text-[14px] text-rose text-center pt-2 px-5">{err}</p>}

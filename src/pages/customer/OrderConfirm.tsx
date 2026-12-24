@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import Page from '../../components/customer/Page';
 import { BadgeIcon } from '../../components/customer/ProductIcons';
+import { DELIVERY_AR, DELIVERY_FR } from '../../components/customer/DeliveryPromise';
 import OrderCard from '../../components/customer/OrderCard';
 import WhatsAppButton from '../../components/customer/WhatsAppButton';
 import { OrderListSkeleton } from '../../components/customer/Skeleton';
@@ -37,7 +38,7 @@ export default function OrderConfirm() {
             <ol className="mb-5 space-y-3.5 text-[15px]">
               {[
                 t(<>Nous vous appelons au <bdi className="font-bold">{ref.phone}</bdi> pour confirmer. Gardez votre téléphone allumé.</>, <>نتصل بك على <bdi dir="ltr" className="font-bold">{ref.phone}</bdi> لتأكيد الطلب. أبقِ هاتفك مفتوحًا.</>),
-                t(<>Après votre accord, nous expédions la commande avec ZR Express.</>, <>بعد موافقتك، نرسل الطلب مع شركة التوصيل ZR Express.</>),
+                t(<>Après votre accord, ZR Express vous livre en {DELIVERY_FR}.</>, <>بعد موافقتك، يصلك الطلب مع ZR Express {DELIVERY_AR}.</>),
                 t(<>Vous payez en espèces, seulement à la livraison.</>, <>تدفع نقدًا عند الاستلام فقط.</>),
               ].map((step, i) => (
                 <li key={i} className="flex items-start gap-3">

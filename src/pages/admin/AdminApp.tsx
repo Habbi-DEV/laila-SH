@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { MotionConfig } from 'framer-motion';
 import { Routes, Route } from 'react-router-dom';
 import { AuthProvider } from '../../contexts/AuthContext';
@@ -14,7 +15,18 @@ import AdminCustomers from './Customers';
 import AdminDelivery from './Delivery';
 import ResetPassword from './ResetPassword';
 
+// Seule l'administration s'installe comme application : la boutique garde son comportement normal.
+function useInstallable() {
+  useEffect(() => {
+    const manifest = Object.assign(document.createElement('link'), { rel: 'manifest', href: '/admin.webmanifest' });
+    const title = Object.assign(document.createElement('meta'), { name: 'apple-mobile-web-app-title', content: 'Laila Admin' });
+    document.head.append(manifest, title);
+    return () => { manifest.remove(); title.remove(); };
+  }, []);
+}
+
 export default function AdminApp() {
+  useInstallable();
   return (
     <MotionConfig reducedMotion="user"><AuthProvider>
       <Routes>
