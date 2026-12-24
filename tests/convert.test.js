@@ -25,7 +25,7 @@ mock.module('../api/_utils/db-client.js', { defaultExport: {
     getPublicUrl: path => ({ data: { publicUrl: base + path } }),
   }) },
 } });
-mock.module('../api/_utils/verify-admin.js', { namedExports: { verifyAdmin: async () => admin } });
+mock.module('../api/_utils/verify-admin.js', { namedExports: { requireAdmin: async () => admin } });
 const { default: handler } = await import('../api/upload.js');
 
 const call = async (method, body) => {

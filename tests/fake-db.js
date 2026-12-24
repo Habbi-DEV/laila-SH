@@ -24,7 +24,7 @@ class Query {
     const rows = (db[this.t] ||= []);
     if (this.op === 'insert' && state.failInsert === this.t) return { data: null, error: { message: 'boom' } };
     const add = v => {
-      const row = { id: Math.max(0, ...rows.map(r => r.id || 0)) + 1, created_at: new Date().toISOString(), ...clone(v) };
+      const row = { id: Math.max(0, ...rows.map(r => r.id || 0)) + 1, created_at: new Date().toISOString(), ...(this.t === 'orders' ? { rev: 0 } : {}), ...clone(v) };
       rows.push(row); return row;
     };
     let hit;
@@ -71,6 +71,6 @@ export function seed() {
       { id: 12, product_id: 2, color_name: 'Noir', color_hex: '#000', color_type: 'primary', is_default: true, images: [], sizes: [{ size: 'Unique', stock: 5 }] },
       { id: 13, product_id: 3, color_name: 'Rose', color_hex: '#d88', color_type: 'primary', is_default: true, images: ['/images/bag-rose.jpg'], sizes: [{ size: 'Unique', stock: 2 }] },
     ],
-    customers: [], orders: [], order_shipping: [], order_tracking: [], order_merges: [], stock_logs: [],
+    customers: [], orders: [], order_shipping: [], order_tracking: [], order_merges: [], stock_logs: [], admin_events: [],
   });
 }

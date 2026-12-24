@@ -1,128 +1,131 @@
 import supabase from './_utils/db-client.js';
-import { verifyAdmin } from './_utils/verify-admin.js';
-import { sendError } from './_utils/http.js';
+import { requireAdmin } from './_utils/verify-admin.js';
+import { HttpError, sendError } from './_utils/http.js';
+import { fetchAll, logEvent } from './_utils/events.js';
+import { productsTotal } from './_utils/pricing.js';
 
 const TZ = 'Africa/Algiers';
+const DAY = 86_400_000;
+const PERIODS = [7, 30, 90];
+const LOW_STOCK = 5;
 const dayKey = d => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(d);
+const LOST = ['returned', 'cancelled'];
+const percent = (part, whole) => (whole > 0 ? Math.round((part / whole) * 100) : null);
 
-// Supabase limite chaque réponse à 1000 lignes : on lit page par page.
-async function fetchAll(build) {
+// Ventes = articles seulement : la livraison revient au transporteur.
+function summarize(orders) {
+  const is = s => orders.filter(o => o.status === s);
+  const kept = orders.filter(o => !LOST.includes(o.status));
+  const sum = list => list.reduce((t, o) => t + productsTotal(o.items), 0);
+  const delivered = is('delivered').length, returned = is('returned').length, cancelled = is('cancelled').length, pending = is('pending').length;
+  const sales = sum(kept);
+  return {
+    orders: orders.length, sales, collected: sum(is('delivered')), delivered, returned, cancelled,
+    basket: kept.length ? Math.round(sales / kept.length) : 0,
+    // Parmi les commandes déjà traitées / déjà arrivées : celles en cours ne comptent pas.
+    confirm_rate: percent(orders.length - pending - cancelled, orders.length - pending),
+    delivery_rate: percent(delivered, delivered + returned),
+  };
+}
+
+async function shippingOf(ids) {
   const rows = [];
-  const PAGE = 1000;
-  for (let from = 0; ; from += PAGE) {
-    const { data, error } = await build().range(from, from + PAGE - 1);
+  for (let i = 0; i < ids.length; i += 200) {
+    const { data, error } = await supabase.from('order_shipping').select('order_id,wilaya_id,wilaya_name').in('order_id', ids.slice(i, i + 200));
     if (error) throw error;
     rows.push(...data);
-    if (data.length < PAGE) return rows;
   }
+  return rows;
+}
+
+async function stats(days) {
+  const now = Date.now();
+  const midnight = new Date(`${dayKey(new Date(now))}T00:00:00+01:00`).getTime(); // l'Algérie reste à UTC+1
+  const start = midnight - (days - 1) * DAY;
+  const read = async q => { const { data, error } = await q; if (error) throw error; return data; };
+  const columns = 'id,customer_name,city,items,total,status,created_at';
+  const [recent, open, products, variants] = await Promise.all([
+    fetchAll(() => supabase.from('orders').select(columns).neq('status', 'merged').gte('created_at', new Date(start - days * DAY).toISOString()).order('id', { ascending: false })),
+    fetchAll(() => supabase.from('orders').select('id,status,created_at').in('status', ['pending', 'confirmed', 'shipped']).order('id', { ascending: true })),
+    read(supabase.from('products').select('id,name,status')),
+    read(supabase.from('product_variants').select('product_id,images,sizes,is_default')),
+  ]);
+  const time = o => new Date(o.created_at).getTime();
+  const current = recent.filter(o => time(o) >= start);
+  const kept = current.filter(o => !LOST.includes(o.status));
+
+  // Une barre par jour, ou par semaine sur 90 jours.
+  const step = days > 31 ? 7 : 1;
+  const series = [];
+  for (let from = start; from <= midnight; from += step * DAY) {
+    const slice = kept.filter(o => time(o) >= from && time(o) < from + step * DAY);
+    series.push({ from: dayKey(new Date(from)), to: dayKey(new Date(Math.min(from + (step - 1) * DAY, midnight))), sales: slice.reduce((t, o) => t + productsTotal(o.items), 0), orders: slice.length });
+  }
+
+  const sold = new Map();
+  for (const it of kept.flatMap(o => o.items || [])) {
+    const k = it.productId ?? it.name;
+    const cur = sold.get(k) || { name: it.name, image: it.image || null, qty: 0, sales: 0 };
+    cur.qty += Number(it.qty || 0);
+    cur.sales += Number(it.qty || 0) * Number(it.price || 0);
+    sold.set(k, cur);
+  }
+  const wilayas = new Map();
+  for (const s of await shippingOf(kept.map(o => o.id))) {
+    const cur = wilayas.get(s.wilaya_id) || { id: s.wilaya_id, name: s.wilaya_name, orders: 0 };
+    cur.orders += 1;
+    wilayas.set(s.wilaya_id, cur);
+  }
+
+  const stock = products.filter(p => p.status === 'active').map(p => {
+    const own = variants.filter(v => v.product_id === p.id);
+    return {
+      id: p.id, name: p.name, image: (own.find(v => v.is_default) || own[0])?.images?.[0] || null,
+      stock: own.reduce((t, v) => t + (v.sizes || []).reduce((q, s) => q + Number(s.stock || 0), 0), 0),
+    };
+  }).sort((a, b) => a.stock - b.stock);
+  const count = s => open.filter(o => o.status === s).length;
+  const older = (s, d) => open.filter(o => o.status === s && now - time(o) > d * DAY).length;
+
+  return {
+    days, products: products.length,
+    period: summarize(current), previous: summarize(recent.filter(o => time(o) < start)),
+    open: { pending: count('pending'), confirmed: count('confirmed'), shipped: count('shipped') },
+    todo: { late_pending: older('pending', 1), stuck_shipped: older('shipped', 10), out_of_stock: stock.filter(p => p.stock === 0).length },
+    series,
+    top_products: [...sold.values()].sort((a, b) => b.qty - a.qty).slice(0, 5),
+    top_wilayas: [...wilayas.values()].sort((a, b) => b.orders - a.orders).slice(0, 6),
+    low_stock: stock.filter(p => p.stock <= LOW_STOCK).slice(0, 6),
+    recent_orders: recent.slice(0, 6).map(({ items, ...o }) => ({ ...o, pieces: (items || []).reduce((t, i) => t + Number(i.qty || 0), 0) })),
+  };
 }
 
 export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
-  if (req.method === 'OPTIONS') return res.status(204).end();
-
+  res.setHeader('Cache-Control', 'private, no-store');
   const type = req.query.type || 'stats';
-
   try {
-    const admin = await verifyAdmin(req);
-    if (!admin) return res.status(403).json({ error: 'مطلوب صلاحية مدير نظام للوصول لإحصائيات النظام' });
-
-    if (type === 'stats') {
-      const [
-        { count: products },
-        { count: orders },
-        { count: pendingCount },
-        deliveredRows,
-        { data: orderRows },
-        { count: deliveredCount },
-        { count: shippedCount },
-        { count: returnedCount },
-        { data: recentAllOrders },
-        { data: variants },
-      ] = await Promise.all([
-        supabase.from('products').select('*', { count: 'exact', head: true }),
-        supabase.from('orders').select('*', { count: 'exact', head: true }).neq('status', 'merged'),
-        supabase.from('orders').select('*', { count: 'exact', head: true }).eq('status', 'pending'),
-        fetchAll(() => supabase.from('orders').select('id,total').eq('status', 'delivered').order('id', { ascending: true })),
-        supabase.from('orders').select('id,customer_name,total,status,created_at').order('created_at', { ascending: false }).limit(50),
-        supabase.from('orders').select('*', { count: 'exact', head: true }).eq('status', 'delivered'),
-        supabase.from('orders').select('*', { count: 'exact', head: true }).in('status', ['shipped', 'delivered', 'returned']),
-        supabase.from('orders').select('*', { count: 'exact', head: true }).eq('status', 'returned'),
-        // 7 derniers jours + calcul "top produits" : on récupère total/items/created_at/status
-        // sur une fenêtre large (200 dernières commandes) pour rester correct sans scanner toute la table.
-        supabase.from('orders').select('total,items,status,created_at').order('created_at', { ascending: false }).limit(200),
-        // Stock actuel de toutes les variantes, pour calculer les alertes de stock faible.
-        supabase.from('product_variants').select('id,product_id,color_name,images,sizes'),
-      ]);
-
-      // Encaissé = commandes livrées uniquement (paiement à la livraison).
-      const revenue = deliveredRows.reduce((s, o) => s + Number(o.total || 0), 0);
-      const pending = pendingCount || 0;
-      const delivered = deliveredCount || 0;
-      const shipped = shippedCount || 0;
-      const returned = returnedCount || 0;
-      const deliveryRate = shipped > 0 ? Math.round((delivered / shipped) * 100) : 0;
-
-      // --- Ventes des 7 derniers jours (hors annulées, retournées et fusionnées) ---
-      const validRecent = (recentAllOrders || []).filter(o => !['returned', 'cancelled', 'merged'].includes(o.status));
-      const days = Array.from({ length: 7 }, (_, i) => {
-        const d = new Date(Date.now() - (6 - i) * 86_400_000);
-        const key = dayKey(d);
-        const dayOrders = validRecent.filter(o => dayKey(new Date(o.created_at)) === key);
-        return {
-          label: d.toLocaleDateString('fr-FR', { weekday: 'short', timeZone: TZ }).replace('.', ''),
-          amount: dayOrders.reduce((s, o) => s + Number(o.total || 0), 0),
-          count: dayOrders.length,
-        };
-      });
-
-      // --- Produits les plus vendus (quantités depuis orders.items, jsonb) ---
-      const soldMap = new Map();
-      validRecent.forEach(o => {
-        (o.items || []).forEach(it => {
-          const key = it.productId ?? it.name;
-          const cur = soldMap.get(key) || { name: it.name, qty: 0 };
-          cur.qty += Number(it.qty || 0);
-          soldMap.set(key, cur);
-        });
-      });
-      const topProducts = [...soldMap.values()].sort((a, b) => b.qty - a.qty).slice(0, 4);
-
-      // --- Alertes de stock faible (stock total par produit <= 5) ---
-      const { data: allProducts } = await supabase.from('products').select('id,name');
-      const nameById = new Map((allProducts || []).map(p => [p.id, p.name]));
-      const stockByProduct = new Map();
-      const imageByProduct = new Map();
-      for (const v of variants || []) {
-        const total = (v.sizes || []).reduce((s, sz) => s + Number(sz.stock || 0), 0);
-        stockByProduct.set(v.product_id, (stockByProduct.get(v.product_id) || 0) + total);
-        if (!imageByProduct.has(v.product_id) && v.images?.[0]) imageByProduct.set(v.product_id, v.images[0]);
-      }
-      const lowStock = [...stockByProduct.entries()]
-        .filter(([, stock]) => stock <= 5)
-        .sort((a, b) => a[1] - b[1])
-        .slice(0, 5)
-        .map(([pid, stock]) => ({ id: pid, name: nameById.get(pid) || `#${pid}`, stock, image: imageByProduct.get(pid) || null }));
-
-      return res.status(200).json({
-        products: products || 0,
-        orders: orders || 0,
-        revenue,
-        pending,
-        delivered,
-        shipped,
-        returned,
-        delivery_rate: deliveryRate,
-        recent_orders: orderRows || [],
-        weekly_sales: days,
-        top_products: topProducts,
-        low_stock: lowStock,
-      });
+    const admin = await requireAdmin(req);
+    if (req.method === 'GET' && type === 'stats') {
+      return res.status(200).json(await stats(PERIODS.includes(Number(req.query.days)) ? Number(req.query.days) : 7));
     }
-
-    res.status(405).json({ error: 'الطريقة المستخدمة في الطلب غير مدعومة للنظام' });
+    if (req.method === 'GET' && type === 'pending') {
+      const { count, error } = await supabase.from('orders').select('id', { count: 'exact', head: true }).eq('status', 'pending');
+      if (error) throw error;
+      return res.status(200).json({ pending: count || 0 });
+    }
+    if (req.method === 'GET' && type === 'events') {
+      const { data, error } = await supabase.from('admin_events').select('*').order('created_at', { ascending: false }).limit(100);
+      if (error) throw error;
+      return res.status(200).json(data);
+    }
+    // Connexion et réglages de sécurité, faits directement auprès de Supabase Auth.
+    if (req.method === 'POST' && type === 'security') {
+      const action = String(req.body?.action || '');
+      if (!['login', 'password', 'mfa_on', 'mfa_off'].includes(action)) throw new HttpError(400, 'Action inconnue');
+      await logEvent(admin, `security.${action}`, { detail: { device: String(req.headers['user-agent'] || '').slice(0, 200) } });
+      return res.status(200).json({ ok: true });
+    }
+    return res.status(405).json({ error: 'Méthode non autorisée' });
   } catch (err) {
     return sendError(res, err, `system:${type}`);
   }

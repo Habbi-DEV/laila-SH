@@ -15,7 +15,9 @@ export function productsTotal(items) {
 
 // Reconstruit les articles à partir de la base. Du navigateur, on ne garde que
 // l'identité (produit, variante, taille) et la quantité.
-export async function buildTrustedItems(clientItems) {
+// `kept` : articles déjà dans la commande modifiée. Ils gardent leur nom et leur prix, même si
+// le produit a changé ou n'est plus en vente.
+export async function buildTrustedItems(clientItems, { kept = [], checkPrice = true } = {}) {
   if (!Array.isArray(clientItems) || !clientItems.length) throw new HttpError(400, 'Votre panier est vide.');
   if (clientItems.length > MAX_LINES) throw new HttpError(400, 'Trop d’articles dans le panier.');
 
@@ -42,6 +44,8 @@ export async function buildTrustedItems(clientItems) {
 
   let priceChanged = false;
   const items = list.map(({ clientPrice, ...l }) => {
+    const old = kept.find(k => k.variantId === l.variantId && k.size === l.size) || kept.find(k => k.variantId === l.variantId);
+    if (old) return { ...old, ...l };
     const p = (products || []).find(x => x.id === l.productId);
     const v = (variants || []).find(x => x.id === l.variantId && x.product_id === l.productId);
     if (!p || p.status !== 'active' || !v) {
@@ -53,7 +57,7 @@ export async function buildTrustedItems(clientItems) {
   });
 
   // Le client doit voir et accepter le nouveau prix avant que la commande soit créée.
-  if (priceChanged) {
+  if (priceChanged && checkPrice) {
     throw new HttpError(409, 'Le prix d’un article a changé. Votre panier est à jour : vérifiez le total puis confirmez.', {
       code: 'PRICE_CHANGED', prices: Object.fromEntries(items.map(i => [i.key, i.price])),
     });

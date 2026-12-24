@@ -1,8 +1,9 @@
 import supabase from './_utils/db-client.js';
-import { verifyAdmin } from './_utils/verify-admin.js';
+import { requireAdmin } from './_utils/verify-admin.js';
+import { fetchAll, logEvent } from './_utils/events.js';
 import { HttpError, sendError, rateLimit, clientIp } from './_utils/http.js';
 import { buildTrustedItems, productsTotal } from './_utils/pricing.js';
-import { reserveStock, releaseStock } from './_utils/stock.js';
+import { reserveStock, releaseStock, logStock } from './_utils/stock.js';
 import { TO_CONFIRM, createZrParcel, getZrLabel, checkZr, isFakeTracking } from './_utils/zrexpress.js';
 import { normalizePhone } from './_utils/phone.js';
 
@@ -17,11 +18,11 @@ const MAX_ORDERS_PER_PHONE_PER_HOUR = 3;
 
 const text = (v, max) => String(v ?? '').trim().slice(0, max);
 
-async function requireAdmin(req) {
-  const admin = await verifyAdmin(req);
-  if (!admin) throw new HttpError(403, 'Accès administrateur requis');
-  return admin;
-}
+// `rev` augmente à chaque changement d'articles : on n'agit jamais sur une version périmée.
+const sameRev = (query, order) => (order.rev === undefined ? query : query.eq('rev', order.rev));
+const nextRev = order => (order.rev === undefined ? {} : { rev: order.rev + 1 });
+const CHANGED = 'Cette commande vient d’être modifiée. Actualisez la page.';
+const CALL_RESULTS = ['no_answer', 'later', 'reached', 'wrong_number'];
 
 async function getOrder(id) {
   const { data, error } = await supabase.from('orders').select('*').eq('id', Number(id)).maybeSingle();
@@ -41,22 +42,31 @@ async function blacklistedPhones() {
 async function withDetails(orders) {
   if (!orders.length) return orders;
   const ids = orders.map(o => o.id);
-  const [ship, track, black] = await Promise.all([
+  const [ship, track, black, events] = await Promise.all([
     supabase.from('order_shipping').select('*').in('order_id', ids),
     supabase.from('order_tracking').select('*').in('order_id', ids),
     blacklistedPhones(),
+    supabase.from('admin_events').select('order_id,action,detail,created_at').in('order_id', ids).in('action', ['order.call', 'order.note'])
+      .order('created_at', { ascending: true }).limit(1000),
   ]);
+  if (events.error) console.error('admin_events', events.error); // les commandes restent lisibles
+  const notes = events.data || [];
   for (const r of [ship, track]) if (r.error) throw r.error;
   const smap = new Map(ship.data.map(s => [s.order_id, s]));
   const tmap = new Map(track.data.map(t => [t.order_id, t]));
   return orders.map(o => {
     const t = tmap.get(o.id);
+    const calls = notes.filter(e => e.order_id === o.id && e.action === 'order.call');
+    const last = calls.at(-1);
     return {
       ...o,
       shipping: smap.get(o.id) || null,
       tracking_number: t?.tracking_number || null,
       tracking_is_fake: isFakeTracking(o.id, t?.tracking_number),
       is_blacklisted: black.has(normalizePhone(o.phone) || o.phone),
+      calls: calls.length,
+      last_call: last ? { result: last.detail?.result, at: last.created_at } : null,
+      note: notes.filter(e => e.order_id === o.id && e.action === 'order.note').at(-1)?.detail?.text || null,
     };
   });
 }
@@ -73,11 +83,8 @@ async function listOrders() {
   }
 }
 
-async function createOrder(req) {
-  const b = req.body || {};
-  // Large : les abonnés mobiles partagent souvent une IP. La vraie limite est celle par téléphone.
-  rateLimit(`order:${clientIp(req)}`, 40, HOUR);
-
+// Coordonnées et livraison, vérifiées avec la base (création et modification).
+async function readDelivery(b) {
   const customer_name = text(b.customer_name, 100);
   const phone = normalizePhone(b.phone);
   const address = text(b.address, 250);
@@ -86,38 +93,61 @@ async function createOrder(req) {
   if (!phone) throw new HttpError(400, 'Numéro de téléphone invalide (ex. 0550 12 34 56).');
   if (!b.wilaya_id || !b.commune_id) throw new HttpError(400, 'Veuillez sélectionner votre wilaya et votre commune.');
 
-  const [wilaya, commune, blacklist, recent] = await Promise.all([
+  const [wilaya, commune] = await Promise.all([
     supabase.from('wilayas').select('*').eq('id', Number(b.wilaya_id)).maybeSingle(),
     supabase.from('communes').select('id,name,wilaya_id').eq('id', Number(b.commune_id)).maybeSingle(),
-    blacklistedPhones(),
-    supabase.from('orders').select('id', { count: 'exact', head: true }).eq('phone', phone)
-      .gte('created_at', new Date(Date.now() - HOUR).toISOString()),
   ]);
-  for (const r of [wilaya, commune, recent]) if (r.error) throw r.error;
+  for (const r of [wilaya, commune]) if (r.error) throw r.error;
   if (!wilaya.data) throw new HttpError(400, 'Wilaya invalide.');
   if (CLOSED_WILAYAS.includes(wilaya.data.id)) throw new HttpError(400, `La livraison n’est pas disponible à ${wilaya.data.name} pour le moment.`);
   if (!commune.data || commune.data.wilaya_id !== wilaya.data.id) throw new HttpError(400, 'Commune invalide pour cette wilaya.');
-  if (blacklist.has(phone)) throw new HttpError(403, 'Commande impossible en ligne. Veuillez contacter la boutique.');
-  if ((recent.count || 0) >= MAX_ORDERS_PER_PHONE_PER_HOUR) {
-    throw new HttpError(429, 'Plusieurs commandes viennent d’être passées avec ce numéro. Réessayez dans une heure.');
+  return {
+    phone,
+    customer: {
+      customer_name, phone, city: commune.data.name, commune_id: commune.data.id,
+      address: address || (delivery_type === 'desk' ? `Stopdesk ${commune.data.name}` : `${commune.data.name}${TO_CONFIRM}`),
+    },
+    shipping: {
+      wilaya_id: wilaya.data.id, wilaya_name: wilaya.data.name, delivery_type,
+      shipping_price: Number(delivery_type === 'desk' ? wilaya.data.desk_shipping_price : wilaya.data.home_shipping_price),
+    },
+  };
+}
+
+// `admin` : commande saisie par la boutique (téléphone, Instagram…), sans les limites du public.
+async function createOrder(req, admin = null) {
+  const b = req.body || {};
+  // Large : les abonnés mobiles partagent souvent une IP. La vraie limite est celle par téléphone.
+  if (!admin) rateLimit(`order:${clientIp(req)}`, 40, HOUR);
+  const { phone, customer, shipping } = await readDelivery(b);
+
+  if (!admin) {
+    const [blacklist, recent] = await Promise.all([
+      blacklistedPhones(),
+      supabase.from('orders').select('id', { count: 'exact', head: true }).eq('phone', phone)
+        .gte('created_at', new Date(Date.now() - HOUR).toISOString()),
+    ]);
+    if (recent.error) throw recent.error;
+    if (blacklist.has(phone)) throw new HttpError(403, 'Commande impossible en ligne. Veuillez contacter la boutique.');
+    if ((recent.count || 0) >= MAX_ORDERS_PER_PHONE_PER_HOUR) {
+      throw new HttpError(429, 'Plusieurs commandes viennent d’être passées avec ce numéro. Réessayez dans une heure.');
+    }
+  }
+  // Le client paie le prix de livraison qu'il a vu, sinon on lui montre d'abord le nouveau.
+  if (b.shipping_price != null && Number(b.shipping_price) !== shipping.shipping_price) {
+    throw new HttpError(409, 'Le prix de la livraison a changé. Vérifiez le total puis confirmez.', { code: 'SHIPPING_CHANGED' });
   }
 
   const items = await buildTrustedItems(b.items);
-  const shipping_price = Number(delivery_type === 'desk' ? wilaya.data.desk_shipping_price : wilaya.data.home_shipping_price);
-
-  await reserveStock(items);
+  const moves = await reserveStock(items);
   let order = null;
   try {
     const { data, error } = await supabase.from('orders').insert({
-      customer_name, phone, address: address || (delivery_type === 'desk' ? `Stopdesk ${commune.data.name}` : `${commune.data.name}${TO_CONFIRM}`),
-      city: commune.data.name, commune_id: commune.data.id,
-      total: productsTotal(items) + shipping_price, payment_method: 'cod', status: 'pending', items,
+      ...customer, total: productsTotal(items) + shipping.shipping_price, payment_method: 'cod', status: 'pending', items,
     }).select().single();
     if (error) throw error;
     order = data;
-    const { error: serr } = await supabase.from('order_shipping').insert({
-      order_id: order.id, wilaya_id: wilaya.data.id, wilaya_name: wilaya.data.name, delivery_type, shipping_price,
-    });
+    const { error: serr } = await supabase.from('order_shipping').insert({ order_id: order.id, ...shipping });
     if (serr) throw serr;
   } catch (err) {
     // Jamais de commande incomplète ni de stock bloqué.
@@ -127,10 +157,103 @@ async function createOrder(req) {
   }
 
   // Non bloquant : la commande est déjà enregistrée.
-  const { error: cerr } = await supabase.from('customers').upsert({ phone, name: customer_name }, { onConflict: 'phone' });
+  const { error: cerr } = await supabase.from('customers').upsert({ phone, name: customer.customer_name }, { onConflict: 'phone' });
   if (cerr) console.error('customers upsert', cerr);
+  await logStock(moves, 'sale');
+  if (admin) await logEvent(admin, 'order.create', { order_id: order.id, target: customer.customer_name });
 
   return { id: order.id, phone, total: order.total, status: order.status, created_at: order.created_at };
+}
+
+const realTracking = (orderId, rows) => rows.find(t => !isFakeTracking(orderId, t.tracking_number));
+
+// Corriger une commande après l'appel au client : coordonnées, livraison, tailles, quantités.
+async function editOrder(admin, b) {
+  const order = await getOrder(b.id);
+  if (b.rev != null && order.rev !== undefined && Number(b.rev) !== order.rev) throw new HttpError(409, CHANGED, { code: 'ORDER_CHANGED' });
+  const [track, oldShip] = await Promise.all([
+    supabase.from('order_tracking').select('*').eq('order_id', order.id),
+    supabase.from('order_shipping').select('*').eq('order_id', order.id).maybeSingle(),
+  ]);
+  for (const r of [track, oldShip]) if (r.error) throw r.error;
+  if (!MERGEABLE.includes(order.status) || realTracking(order.id, track.data)) {
+    throw new HttpError(409, 'Cette commande est déjà expédiée : elle ne peut plus être modifiée.', { code: 'ORDER_LOCKED' });
+  }
+  const { customer, shipping } = await readDelivery(b);
+  // Même destination : le prix de livraison annoncé au client ne bouge pas.
+  const s = oldShip.data;
+  if (s && s.wilaya_id === shipping.wilaya_id && s.delivery_type === shipping.delivery_type) shipping.shipping_price = Number(s.shipping_price);
+  const items = await buildTrustedItems(b.items, { kept: order.items || [], checkPrice: false });
+
+  // Seules les différences touchent au stock.
+  const line = it => `${it.variantId}|${it.size}`;
+  const count = list => list.reduce((m, it) => m.set(line(it), (m.get(line(it)) || 0) + Number(it.qty)), new Map());
+  const before = count(order.items || []), after = count(items);
+  const diff = (list, a, z) => [...new Map(list.map(it => [line(it), it])).values()]
+    .map(it => ({ ...it, qty: (a.get(line(it)) || 0) - (z.get(line(it)) || 0) })).filter(it => it.qty > 0);
+  const added = diff(items, after, before), removed = diff(order.items || [], before, after);
+
+  const moves = await reserveStock(added);
+  const total = productsTotal(items) + shipping.shipping_price;
+  let saved = null;
+  try {
+    const { data, error } = await sameRev(supabase.from('orders').update({ ...customer, items, total, ...nextRev(order) })
+      .eq('id', order.id).eq('status', order.status), order).select();
+    if (error) throw error;
+    if (!data.length) throw new HttpError(409, CHANGED, { code: 'ORDER_CHANGED' });
+    saved = data[0];
+    const { error: serr } = s
+      ? await supabase.from('order_shipping').update(shipping).eq('order_id', order.id)
+      : await supabase.from('order_shipping').insert({ order_id: order.id, ...shipping });
+    if (serr) throw serr;
+  } catch (err) {
+    if (saved) {
+      const { customer_name, phone, city, commune_id, address } = order;
+      await supabase.from('orders').update({ customer_name, phone, city, commune_id, address, items: order.items, total: order.total }).eq('id', order.id);
+    }
+    await releaseStock(added);
+    throw err;
+  }
+  moves.push(...await releaseStock(removed));
+  await logStock(moves, 'edit');
+  const { error: cerr } = await supabase.from('customers').upsert({ phone: customer.phone, name: customer.customer_name }, { onConflict: 'phone' });
+  if (cerr) console.error('customers upsert', cerr);
+  await logEvent(admin, 'order.edit', { order_id: order.id, target: customer.customer_name, detail: { from: Number(order.total), to: total } });
+  return (await withDetails([saved]))[0];
+}
+
+// Appels et notes internes : visibles seulement dans l'administration.
+async function addEvent(admin, b) {
+  const order = await getOrder(b.order_id);
+  let detail;
+  if (b.action === 'call') {
+    if (!CALL_RESULTS.includes(b.result)) throw new HttpError(400, 'Résultat d’appel invalide.');
+    detail = { result: b.result };
+  } else {
+    detail = { text: text(b.text, 500) };
+    if (!detail.text) throw new HttpError(400, 'La note est vide.');
+  }
+  const saved = await logEvent(admin, b.action === 'call' ? 'order.call' : 'order.note', { order_id: order.id, target: order.customer_name, detail });
+  if (!saved) throw new HttpError(500, 'Note non enregistrée. Réessayez.');
+  return (await withDetails([order]))[0];
+}
+
+async function orderEvents(id) {
+  const { data, error } = await supabase.from('admin_events').select('*').eq('order_id', Number(id)).order('created_at', { ascending: false }).limit(100);
+  if (error) throw error;
+  return data;
+}
+
+async function updateWilaya(admin, b) {
+  const home = Number(b.home), desk = Number(b.desk);
+  if (![home, desk].every(v => Number.isInteger(v) && v >= 0 && v <= 10000)) throw new HttpError(400, 'Prix de livraison invalide.');
+  const { data: old, error } = await supabase.from('wilayas').select('*').eq('id', Number(b.id)).maybeSingle();
+  if (error) throw error;
+  if (!old) throw new HttpError(404, 'Wilaya invalide.');
+  const { data, error: uerr } = await supabase.from('wilayas').update({ home_shipping_price: home, desk_shipping_price: desk }).eq('id', old.id).select().single();
+  if (uerr) throw uerr;
+  await logEvent(admin, 'shipping.price', { target: old.name, detail: { home: [Number(old.home_shipping_price), home], desk: [Number(old.desk_shipping_price), desk] } });
+  return data;
 }
 
 // Suivi public : il faut le numéro de commande ET le téléphone. Ni nom ni adresse en réponse.
@@ -155,7 +278,7 @@ async function trackOrder(req) {
   };
 }
 
-async function mergeOrders({ primary_id, secondary_ids }) {
+async function mergeOrders(admin, { primary_id, secondary_ids }) {
   const primaryId = Number(primary_id);
   const ids = [...new Set((Array.isArray(secondary_ids) ? secondary_ids : []).map(Number))].filter(i => i && i !== primaryId);
   if (!primaryId || !ids.length) throw new HttpError(400, 'Choisissez la commande principale et celles à fusionner.');
@@ -184,17 +307,19 @@ async function mergeOrders({ primary_id, secondary_ids }) {
 
   const { data: ship } = await supabase.from('order_shipping').select('*').eq('order_id', primary.id).maybeSingle();
   const items = [...(primary.items || []), ...secondaries.flatMap(s => s.items || [])];
-  const { data: updated, error: uerr } = await supabase.from('orders')
-    .update({ items, total: productsTotal(items) + Number(ship?.shipping_price || 0) }).eq('id', primary.id).select().single();
-  if (uerr) { await undo(); throw uerr; }
+  const { data: rows, error: uerr } = await sameRev(supabase.from('orders')
+    .update({ items, total: productsTotal(items) + Number(ship?.shipping_price || 0), ...nextRev(primary) }).eq('id', primary.id).eq('status', primary.status), primary).select();
+  if (uerr || !rows.length) { await undo(); throw uerr || new HttpError(409, CHANGED, { code: 'ORDER_CHANGED' }); }
+  const updated = rows[0];
 
   const { error: merr } = await supabase.from('order_merges')
     .insert(ids.map(sid => ({ primary_order_id: primary.id, merged_order_id: sid })));
   if (merr) console.error('order_merges', merr); // historique seulement, la fusion est faite
+  await logEvent(admin, 'order.merge', { order_id: primary.id, target: primary.customer_name, detail: { merged: ids } });
   return { primary: { ...updated, shipping: ship || null }, merged_count: ids.length };
 }
 
-async function shipOrder({ order_id, hub_id }) {
+async function shipOrder(admin, { order_id, hub_id }) {
   const order = await getOrder(order_id);
   if (['cancelled', 'returned', 'merged'].includes(order.status)) throw new HttpError(409, 'Cette commande ne peut pas être expédiée.');
   const [ship, track] = await Promise.all([
@@ -224,6 +349,7 @@ async function shipOrder({ order_id, hub_id }) {
     const { error: serr } = await supabase.from('orders').update({ status: 'shipped' }).eq('id', order.id);
     if (serr) throw serr;
   }
+  await logEvent(admin, 'order.ship', { order_id: order.id, target: order.customer_name, detail: { tracking: result.tracking_number } });
   return result;
 }
 
@@ -238,18 +364,11 @@ async function orderLabel({ order_id }) {
 async function checkCarrier() {
   const { data: wilayas, error } = await supabase.from('wilayas').select('*').order('id', { ascending: true });
   if (error) throw error;
-  const communes = [];
-  const PAGE = 1000; // Supabase ne renvoie jamais plus de 1000 lignes à la fois
-  for (let from = 0; ; from += PAGE) {
-    const { data, error: cerr } = await supabase.from('communes').select('id,name,wilaya_id').order('id', { ascending: true }).range(from, from + PAGE - 1);
-    if (cerr) throw cerr;
-    communes.push(...data);
-    if (data.length < PAGE) break;
-  }
+  const communes = await fetchAll(() => supabase.from('communes').select('id,name,wilaya_id').order('id', { ascending: true }));
   return checkZr(openOnly(wilayas), communes);
 }
 
-async function updateStatus({ id, status }) {
+async function updateStatus(admin, { id, status }) {
   if (!STATUSES.includes(status)) throw new HttpError(400, 'Statut invalide');
   const order = await getOrder(id);
   if (order.status === status) return order;
@@ -258,23 +377,22 @@ async function updateStatus({ id, status }) {
   const wasReleased = RELEASED.includes(order.status);
   const willRelease = RELEASED.includes(status);
   // Le stock ne bouge qu'en changeant de camp : annulée → retournée ne le rend pas deux fois.
-  if (wasReleased && !willRelease) await reserveStock(order.items);
+  let moves = wasReleased && !willRelease ? await reserveStock(order.items) : [];
 
-  const { data, error } = await supabase.from('orders').update({ status })
-    .eq('id', order.id).eq('status', order.status).select();
+  const { data, error } = await sameRev(supabase.from('orders').update({ status })
+    .eq('id', order.id).eq('status', order.status), order).select();
   if (error || !data.length) {
     if (wasReleased && !willRelease) await releaseStock(order.items);
-    throw error || new HttpError(409, 'Cette commande vient d’être modifiée. Actualisez la page.');
+    throw error || new HttpError(409, CHANGED, { code: 'ORDER_CHANGED' });
   }
-  if (!wasReleased && willRelease) await releaseStock(order.items);
+  if (!wasReleased && willRelease) moves = await releaseStock(order.items);
+  await logStock(moves, willRelease ? (status === 'returned' ? 'return' : 'cancel') : 'sale');
+  await logEvent(admin, 'order.status', { order_id: order.id, target: order.customer_name, detail: { from: order.status, to: status } });
   return data[0];
 }
 
 export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
-  if (req.method === 'OPTIONS') return res.status(204).end();
+  res.setHeader('Cache-Control', 'private, no-store');
   const type = req.query.type || 'order';
 
   try {
@@ -282,7 +400,8 @@ export default async function handler(req, res) {
       if (type === 'wilayas') {
         const { data, error } = await supabase.from('wilayas').select('*').order('id', { ascending: true });
         if (error) throw error;
-        res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=3600, stale-while-revalidate=86400');
+        // L'administration lit la base ; la boutique, une copie d'une minute.
+        if (!req.headers.authorization && !req.query.fresh) res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=60, stale-while-revalidate=600');
         return res.status(200).json(openOnly(data));
       }
       if (type === 'communes') {
@@ -297,21 +416,29 @@ export default async function handler(req, res) {
         if (req.query.id) return res.status(200).json((await withDetails([await getOrder(req.query.id)]))[0]);
         return res.status(200).json(await listOrders());
       }
+      if (type === 'events') {
+        await requireAdmin(req);
+        return res.status(200).json(await orderEvents(req.query.order_id));
+      }
     }
 
     if (req.method === 'POST') {
       if (type === 'order') return res.status(201).json(await createOrder(req));
       if (type === 'track') return res.status(200).json(await trackOrder(req));
-      await requireAdmin(req);
-      if (type === 'merge') return res.status(200).json(await mergeOrders(req.body || {}));
-      if (type === 'shipping') return res.status(200).json(await shipOrder(req.body || {}));
+      const admin = await requireAdmin(req);
+      if (type === 'manual') return res.status(201).json(await createOrder(req, admin));
+      if (type === 'event') return res.status(200).json(await addEvent(admin, req.body || {}));
+      if (type === 'merge') return res.status(200).json(await mergeOrders(admin, req.body || {}));
+      if (type === 'shipping') return res.status(200).json(await shipOrder(admin, req.body || {}));
       if (type === 'label') return res.status(200).json(await orderLabel(req.body || {}));
       if (type === 'carrier-check') return res.status(200).json(await checkCarrier());
     }
 
-    if (req.method === 'PUT' && type === 'order') {
-      await requireAdmin(req);
-      return res.status(200).json(await updateStatus(req.body || {}));
+    if (req.method === 'PUT') {
+      const admin = await requireAdmin(req);
+      if (type === 'order') return res.status(200).json(await updateStatus(admin, req.body || {}));
+      if (type === 'edit') return res.status(200).json(await editOrder(admin, req.body || {}));
+      if (type === 'wilaya') return res.status(200).json(await updateWilaya(admin, req.body || {}));
     }
 
     return res.status(405).json({ error: 'Méthode non autorisée' });

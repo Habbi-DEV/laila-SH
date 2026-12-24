@@ -13,6 +13,12 @@ export async function toWebp(buffer) {
   }
 }
 
+// Le type annoncé par le navigateur ne suffit pas : on lit vraiment le fichier.
+export async function isWebp(buffer) {
+  const meta = await sharp(buffer).metadata().catch(() => null);
+  return meta?.format === 'webp' && Math.max(meta.width, meta.height) <= 1600;
+}
+
 export async function saveWebp(path, buffer, upsert = false) {
   const bucket = supabase.storage.from(BUCKET);
   const { error } = await bucket.upload(path, buffer, { contentType: 'image/webp', cacheControl: '31536000', upsert });

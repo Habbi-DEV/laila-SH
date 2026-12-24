@@ -7,7 +7,7 @@ mock.module('../api/_utils/db-client.js', { defaultExport: { storage: { from: ()
   upload: async (path, buffer, opts) => { uploads.push({ path, buffer, opts }); return { data: { path }, error: null }; },
   getPublicUrl: path => ({ data: { publicUrl: `https://cdn.test/${path}` } }),
 }) } } });
-mock.module('../api/_utils/verify-admin.js', { namedExports: { verifyAdmin: async () => ({ id: 'u' }) } });
+mock.module('../api/_utils/verify-admin.js', { namedExports: { requireAdmin: async () => ({ id: 'u' }) } });
 const { default: handler } = await import('../api/upload.js');
 
 const post = async body => {
@@ -27,9 +27,16 @@ test('un JPEG (Safari) est converti en WebP et réduit', async () => {
 });
 
 test('un WebP déjà compressé est enregistré tel quel', async () => {
-  const res = await post({ fileName: 'a.png', fileBase64: Buffer.from('webp').toString('base64'), contentType: 'image/webp' });
+  const webp = await sharp({ create: { width: 300, height: 200, channels: 3, background: '#a33' } }).webp().toBuffer();
+  const res = await post({ fileName: 'a.png', fileBase64: webp.toString('base64'), contentType: 'image/webp' });
   assert.equal(res.code, 200);
-  assert.equal(uploads[1].buffer.toString(), 'webp');
+  assert.ok(uploads[1].buffer.equals(webp));
+});
+
+test('un fichier déguisé en WebP est refusé', async () => {
+  const res = await post({ fileName: 'a.webp', fileBase64: Buffer.from('<script>').toString('base64'), contentType: 'image/webp' });
+  assert.equal(res.code, 400);
+  assert.equal(uploads.length, 2);
 });
 
 test('une image corrompue est refusée', async () => {

@@ -8,7 +8,8 @@ import type {
   Wilaya,
   Commune,
   CartItem,
-  TrackedOrder
+  TrackedOrder,
+  CustomerSummary, InventoryProduct, StockLog, AdminEvent, OrderDraft, Stats
 } from './types'; 
 
 // ==========================================
@@ -98,11 +99,9 @@ export function jbody(data: unknown) {
 
 export const UsersAPI = {
   verifySession: () => api('/api/users?type=verify'),
-  getCustomers: () => api<Customer[]>('/api/users?type=customer'), //[cite: 7]
-  createCustomer: (data: { phone: string; name?: string }) => 
-    api<Customer>('/api/users?type=customer', { method: 'POST', ...jbody(data) }), //[cite: 7]
-  updateCustomer: (data: { phone: string; name?: string; is_blacklisted?: boolean }) => 
-    api<Customer>('/api/users?type=customer', { method: 'PUT', ...jbody(data) }) //[cite: 7]
+  getCustomers: () => api<CustomerSummary[]>('/api/users?type=customer'),
+  updateCustomer: (data: { phone: string; name?: string; is_blacklisted?: boolean; notes?: string }) =>
+    api<Customer>('/api/users?type=customer', { method: 'PUT', ...jbody(data) }),
 };
 
 // ==========================================
@@ -146,26 +145,19 @@ export const ProductsAPI = {
 
   // التصنيفات (Categories)[cite: 7]
   getCategories: () => catalog<Category[]>('/api/products?type=category'),
-  createCategory: (data: Omit<Category, 'id'>) => 
-    api<Category>('/api/products?type=category', { method: 'POST', ...jbody(data) }),
 
   // المتغيرات (Variants)[cite: 7]
   getVariants: (productId: string | number) => 
     api<ProductVariant[]>(`/api/products?type=variant&product_id=${productId}`),
   
-  createVariants: (variants: Omit<ProductVariant, 'id'>[]) => 
-    api<ProductVariant[]>('/api/products?type=variant', { method: 'POST', ...jbody(variants) }),
-  
-  updateVariants: (productId: string | number, variants: (Omit<ProductVariant, 'id'> & { id?: number })[]) => 
+  updateVariants: (productId: string | number, variants: (Omit<ProductVariant, 'id' | 'sizes'> & { id?: number; sizes: { size: string; stock: number; was?: number }[] })[]) => 
     api<ProductVariant[]>('/api/products?type=variant', { method: 'PUT', ...jbody({ product_id: productId, variants }) }),
   
-  deleteVariant: (variantId: string | number) => 
-    api<{ ok: boolean }>(`/api/products?type=variant&id=${variantId}`, { method: 'DELETE' }),
-
   // المخزون (Inventory)
-  getInventory: () => api<{ products: any[]; logs: any[] }>('/api/products?type=inventory'),
-  updateStock: (variant_id: string | number, size: string, stock: number) => 
-    api<{ ok: boolean }>('/api/products?type=inventory', { method: 'PUT', ...jbody({ variant_id, size, stock }) })
+  getInventory: () => api<{ products: InventoryProduct[]; logs: StockLog[] }>('/api/products?type=inventory'),
+  // `expected` : stock affiché ; refusé si une vente l'a changé entre-temps.
+  updateStock: (variant_id: number, size: string, stock: number, expected: number) =>
+    api<{ ok: boolean; stock: number }>('/api/products?type=inventory', { method: 'PUT', ...jbody({ variant_id, size, stock, expected }) }),
 };
 
 // ==========================================
@@ -174,7 +166,7 @@ export const ProductsAPI = {
 
 export const OrdersAPI = {
   // الولايات (Wilayas)[cite: 7]
-  getWilayas: () => catalog<Wilaya[]>('/api/orders?type=wilayas'),
+  getWilayas: (fresh = false) => (fresh ? api<Wilaya[]>('/api/orders?type=wilayas&fresh=1') : catalog<Wilaya[]>('/api/orders?type=wilayas')),
 
   // البلديات (Communes) — مرتبطة بالولاية المختارة
   getCommunes: (wilayaId: string | number) =>
@@ -182,7 +174,12 @@ export const OrdersAPI = {
 
   // الطلبات (Orders)[cite: 7]
   getOrders: () => api<Order[]>('/api/orders?type=order'),
-  getOrderById: (id: string | number) => api<Order>(`/api/orders?type=order&id=${id}`),
+  getEvents: (id: number) => api<AdminEvent[]>(`/api/orders?type=events&order_id=${id}`),
+  addCall: (order_id: number, result: string) => api<Order>('/api/orders?type=event', { method: 'POST', ...jbody({ order_id, action: 'call', result }) }),
+  addNote: (order_id: number, text: string) => api<Order>('/api/orders?type=event', { method: 'POST', ...jbody({ order_id, action: 'note', text }) }),
+  createManual: (data: OrderDraft) => api<{ id: number }>('/api/orders?type=manual', { method: 'POST', ...jbody(data) }),
+  editOrder: (data: OrderDraft & { id: number; rev?: number }) => api<Order>('/api/orders?type=edit', { method: 'PUT', ...jbody(data) }),
+  updateWilaya: (id: number, home: number, desk: number) => api<Wilaya>('/api/orders?type=wilaya', { method: 'PUT', ...jbody({ id, home, desk }) }),
   
   createOrder: (data: {
     customer_name: string;
@@ -195,6 +192,7 @@ export const OrdersAPI = {
     wilaya_name: string;
     delivery_type: 'home' | 'desk';
     payment_method?: string;
+    shipping_price?: number; // prix vu par le client
   }) => api<{ id: number; phone: string; total: number }>('/api/orders?type=order', { method: 'POST', ...jbody(data) }),
 
   // Suivi client : numéro de commande + téléphone
@@ -220,18 +218,8 @@ export const OrdersAPI = {
 // ==========================================
 
 export const SystemAPI = {
-  getStats: () => api<{
-    products: number;
-    orders: number;
-    revenue: number;
-    pending: number;
-    delivered: number;
-    shipped: number;
-    returned: number;
-    delivery_rate: number;
-    recent_orders: Partial<Order>[]; //[cite: 7]
-    weekly_sales: { label: string; amount: number; count: number }[];
-    top_products: { name: string; qty: number }[];
-    low_stock: { id: number; name: string; stock: number; image: string | null }[];
-  }>('/api/system?type=stats')
+  getStats: (days: number) => api<Stats>(`/api/system?type=stats&days=${days}`),
+  getPending: () => api<{ pending: number }>('/api/system?type=pending'),
+  getEvents: () => api<AdminEvent[]>('/api/system?type=events'),
+  logSecurity: (action: 'login' | 'password' | 'mfa_on' | 'mfa_off') => api('/api/system?type=security', { method: 'POST', ...jbody({ action }) }),
 };
