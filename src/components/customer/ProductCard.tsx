@@ -32,13 +32,13 @@ export default function ProductCard({ product, priority = false }: { product: Ca
             {product.colors && product.colors[0]?.name && (
               <p className="text-xs text-ink/50 mt-0.5">{product.colors[0].name}</p>
             )}
-            <div className="flex items-center justify-between mt-1.5">
-              <div className="flex items-baseline gap-1.5">
-                {Number(product.discount) > 0 && <span className="text-xs text-ink/40 line-through">{Number(product.price).toFixed(0)} DA</span>}
-                <span className="text-sm font-semibold text-burgundy">{final.toFixed(0)} DA</span>
+            <div className="flex items-center justify-between gap-2 mt-1.5">
+              <div className="flex flex-wrap items-baseline gap-x-1.5">
+                {Number(product.discount) > 0 && <span className="text-xs text-ink/40 line-through whitespace-nowrap">{Number(product.price).toFixed(0)} DA</span>}
+                <span className="text-sm font-semibold text-burgundy whitespace-nowrap">{final.toFixed(0)} DA</span>
               </div>
               {product.colors && product.colors.length > 0 && (
-                <div className="flex -space-x-1">
+                <div className="flex shrink-0 -space-x-1">
                   {product.colors.slice(0, 4).map((c, i) => (
                     <span key={i} className="w-3 h-3 rounded-full ring-1 ring-white" style={{ background: c.hex }} />
                   ))}

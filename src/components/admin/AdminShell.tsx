@@ -94,24 +94,24 @@ export default function AdminShell({ children, title }: { children: React.ReactN
         <div className="border-t border-bordergray pt-3 mt-3">{extra}</div>
       </aside>
 
-      <header className="lg:hidden sticky top-0 z-40 h-15 bg-white/95 backdrop-blur border-b border-bordergray flex items-center justify-between px-4">
-        <Link to="/admin/dashboard" className="tap"><Logo className="text-[15px]" /></Link>
+      <header className="lg:hidden sticky top-0 z-40 h-15 short:h-12 bg-white/95 backdrop-blur border-b border-bordergray flex items-center justify-between px-4">
+        <Link to="/admin/dashboard" className="tap flex items-center h-11"><Logo className="text-[15px]" /></Link>
         <LangSwitch />
       </header>
 
-      <main className="flex-1 min-w-0 px-4 sm:px-6 lg:px-8 pt-5 lg:pt-8 pb-[calc(6.5rem+env(safe-area-inset-bottom))] lg:pb-10">
+      <main className="flex-1 min-w-0 px-4 sm:px-6 lg:px-8 pt-5 lg:pt-8 pb-[calc(var(--nav)+2.25rem+env(safe-area-inset-bottom))] lg:pb-10">
         <div className="mx-auto max-w-6xl">{children}</div>
       </main>
 
       <nav aria-label={t('Navigation principale', 'القائمة الرئيسية')} className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-[#F6F2FC] border-t border-bordergray pb-[env(safe-area-inset-bottom)]">
-        <div className="max-w-lg mx-auto h-[68px] px-1 grid grid-cols-5">
+        <div className="max-w-lg short:max-w-2xl mx-auto h-(--nav) px-1 max-[350px]:px-0 grid grid-cols-5">
           {TABS.map(n => (
-            <Link key={n.to} to={n.to} aria-current={active(n.to) ? 'page' : undefined} className={`tap flex flex-col items-center justify-center gap-1 ${active(n.to) ? 'text-burgundy' : 'text-[#5F5A75]'}`}>
+            <Link key={n.to} to={n.to} aria-current={active(n.to) ? 'page' : undefined} className={`tap flex flex-col items-center justify-center gap-1 short:flex-row short:gap-2 ${active(n.to) ? 'text-burgundy' : 'text-[#5F5A75]'}`}>
               <span className="relative"><n.icon size={22} strokeWidth={active(n.to) ? 2.4 : 2} aria-hidden />{n.badge && <span className="absolute -top-2 start-3.5">{badge}</span>}</span>
-              <span className={`text-xs ${active(n.to) ? 'font-bold' : 'font-medium'}`}>{t(n.fr, n.ar)}</span>
+              <span className={`text-xs max-[350px]:text-[11px] max-[350px]:tracking-tight ${active(n.to) ? 'font-bold' : 'font-medium'}`}>{t(n.fr, n.ar)}</span>
             </Link>
           ))}
-          <button type="button" onClick={() => setMenu(true)} className={`tap flex flex-col items-center justify-center gap-1 ${TABS.some(n => active(n.to)) ? 'text-[#5F5A75]' : 'text-burgundy'}`}>
+          <button type="button" onClick={() => setMenu(true)} className={`tap flex flex-col items-center justify-center gap-1 short:flex-row short:gap-2 ${TABS.some(n => active(n.to)) ? 'text-[#5F5A75]' : 'text-burgundy'}`}>
             <Menu size={22} aria-hidden /><span className="text-xs font-medium">{t('Plus', 'المزيد')}</span>
           </button>
         </div>

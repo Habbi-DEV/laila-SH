@@ -115,7 +115,7 @@ export default function OrderEditor({ order: opened, onClose, onSaved }: { order
       </div>}>
       {!wilayas ? <Spinner className="py-20" /> : (
         <form id="order-editor" noValidate onSubmit={submit} className="space-y-4">
-          <div className="grid sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Field label={t('Nom', 'الاسم')}><input value={name} onChange={e => setName(e.target.value)} className={inputLook} /></Field>
             <Field label={t('Téléphone', 'الهاتف')}><input type="tel" dir="ltr" value={phone} onChange={e => setPhone(e.target.value)} className={inputLook} /></Field>
             <Field label={t('Wilaya', 'الولاية')}>{select(wilaya, setWilaya, t('Choisir', 'اختر'), wilayas.map(x => ({ id: x.id, label: `${x.id} — ${lang === 'ar' && WILAYA_AR[x.id] ? `${WILAYA_AR[x.id]} · ` : ''}${x.name}` })))}</Field>

@@ -95,7 +95,7 @@ export default function AdminInventory() {
       </div>
       <Notice msg={msg} onClose={() => setMsg(null)} className="mb-4 sticky top-18 lg:top-4 z-20 shadow-lift" />
       {!products ? !msg && <Spinner className="py-20" /> : !list.length ? <Empty>{t('Aucun produit ici', 'لا يوجد منتج هنا')}</Empty> : (
-        <div className="grid gap-4 xl:grid-cols-2 items-start">
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2 items-start">
           {list.map(p => (
             <Card key={p.id}>
               <div className="flex items-center gap-3">

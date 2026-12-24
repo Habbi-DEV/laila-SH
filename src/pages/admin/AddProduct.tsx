@@ -164,7 +164,7 @@ function Editor({ id, from }: { id: number; from: number }) {
       </PageHead>
       {state !== 'ready' ? (state === 'loading' ? <Spinner className="py-24" /> : <Notice msg={msg} />) : (
         <>
-          <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px] items-start">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_340px] items-start">
             <div className="space-y-4 min-w-0">
               <Card className="space-y-4">
                 <Field label={t('Nom', 'الاسم')}><input value={name} maxLength={150} onChange={e => setName(e.target.value)} className={inputLook} /></Field>
@@ -221,7 +221,7 @@ function Editor({ id, from }: { id: number; from: number }) {
               </Card>
             </div>
           </div>
-          <div className="sticky bottom-[calc(80px+env(safe-area-inset-bottom))] lg:bottom-4 z-30 mt-4 bg-white rounded-[22px] border border-burgundy/25 shadow-lift p-3 space-y-2.5">
+          <div className="sticky bottom-[calc(var(--nav)+12px+env(safe-area-inset-bottom))] lg:bottom-4 z-30 mt-4 bg-white rounded-[22px] border border-burgundy/25 shadow-lift p-3 space-y-2.5">
             <Notice msg={msg} onClose={() => setMsg(null)} className="" />
             <Btn tone="main" busy={saving} disabled={uploading > 0} onClick={save} className="w-full">{uploading ? t(`Envoi des photos (${uploading})…`, `جارٍ رفع الصور (${uploading})…`) : t('Enregistrer le produit', 'حفظ المنتج')}</Btn>
           </div>

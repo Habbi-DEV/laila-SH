@@ -19,7 +19,7 @@ function Kpi({ label, value, now, before, unit = '', hint }: { label: string; va
   return (
     <Card>
       <p className="text-sm text-ink/70">{label}</p>
-      <p className="mt-1 text-2xl font-bold"><bdi>{value}</bdi></p>
+      <p className="mt-1 text-[clamp(17px,5.4vw,24px)] font-bold whitespace-nowrap"><bdi>{value}</bdi></p>
       <p className="mt-1.5 text-[13px] text-ink/70 min-h-5">
         {diff === null ? t('Pas de période à comparer', 'لا توجد فترة للمقارنة')
           : diff === 0 ? t('Comme la période précédente', 'مثل الفترة السابقة')
@@ -70,7 +70,7 @@ export default function AdminDashboard() {
       {!!err && <Notice msg={{ ok: false, text: adminError(err) }} />}
       {!stats ? (err ? <Btn onClick={() => setTries(n => n + 1)}>{t('Réessayer', 'إعادة المحاولة')}</Btn> : <Spinner className="py-24" />) : (
         <div className="space-y-4">
-          <div className="grid gap-2.5 md:grid-cols-3 empty:hidden">
+          <div className="grid grid-cols-1 gap-2.5 md:grid-cols-3 empty:hidden">
             <Todo to="/admin/orders?status=pending" icon={Phone} count={stats.todo.late_pending} text={t('commande(s) en attente depuis plus de 24 h', 'طلب ينتظر الاتصال منذ أكثر من 24 ساعة')} />
             <Todo to="/admin/orders?status=shipped" icon={Truck} count={stats.todo.stuck_shipped} text={t('colis en route depuis plus de 10 jours', 'طرد في الطريق منذ أكثر من 10 أيام')} />
             <Todo to="/admin/inventory?show=out" icon={PackageX} count={stats.todo.out_of_stock} text={t('produit(s) en ligne sans stock', 'منتج معروض ونفد مخزونه')} />
@@ -78,8 +78,8 @@ export default function AdminDashboard() {
 
           <div className="grid grid-cols-3 gap-2.5">
             {(['pending', 'confirmed', 'shipped'] as const).map(s => (
-              <Link key={s} to={`/admin/orders?status=${s}`} className="tap bg-white rounded-[20px] border border-bordergray/70 shadow-soft p-3 sm:p-4 flex flex-col items-center gap-1.5 text-center">
-                <span className="text-3xl font-bold">{stats.open[s]}</span><span className={`w-full rounded-[10px] px-1 py-1 text-[13px] leading-snug font-semibold ${STATUS[s].look}`}>{statusName(s)}</span>
+              <Link key={s} to={`/admin/orders?status=${s}`} className="tap bg-white rounded-[20px] border border-bordergray/70 shadow-soft p-3 max-[350px]:p-2 sm:p-4 flex flex-col items-center gap-1.5 text-center">
+                <span className="text-3xl font-bold">{stats.open[s]}</span><span className={`w-full rounded-[10px] px-1 py-1 text-[13px] max-[350px]:text-xs leading-snug font-semibold ${STATUS[s].look}`}>{statusName(s)}</span>
               </Link>
             ))}
           </div>
@@ -98,7 +98,7 @@ export default function AdminDashboard() {
             <SalesChart series={stats.series} />
           </Card>
 
-          <div className="grid lg:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <Card>
               <h2 className="text-lg mb-3">{t('Meilleures ventes', 'الأكثر مبيعًا')}</h2>
               {!stats.top_products.length ? none : <ul className="space-y-3">{stats.top_products.map(x => (

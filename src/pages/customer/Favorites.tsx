@@ -33,7 +33,7 @@ export default function Favorites() {
           <Empty icon={<HeartIcon on={false} />} text={t('Touchez le cœur sur un produit pour le retrouver ici.', 'اضغط على القلب في صفحة أي منتج لتجده هنا.')}
             action={<Link to="/shop" className="tap store-main h-12 px-7 rounded-full text-[16px] font-semibold flex items-center">{t('Voir la boutique', 'تصفّح المتجر')}</Link>} />
         ) : (
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-5">{list.map(p => <ProductCard key={p.id} product={p} />)}</div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 md:gap-5">{list.map(p => <ProductCard key={p.id} product={p} />)}</div>
         )}
     </Page>
   );

@@ -53,7 +53,7 @@ export default function Cart() {
                       </div>
                       <button aria-label={t(`Supprimer ${item.name}`, `حذف ${item.name}`)} onClick={() => removeItem(item.key)} className="tap w-11 h-11 -mt-2.5 -me-2 text-[#666] flex items-center justify-center"><Trash2 size={18} /></button>
                     </div>
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                       <QtyPill qty={item.qty} maxed={item.qty >= maxQtyOf(item)} onLess={() => updateQty(item.key, item.qty - 1)} onMore={() => updateQty(item.key, item.qty + 1)} />
                       <span dir="ltr" className="text-[17px] font-bold text-burgundy whitespace-nowrap">{(item.qty * item.price).toFixed(0)} DA</span>
                     </div>
@@ -69,9 +69,9 @@ export default function Cart() {
         )}
       </Page>
       {items.length > 0 && (
-        <div lang={lang} dir={dir} className="store fixed bottom-[calc(68px+env(safe-area-inset-bottom))] md:bottom-0 inset-x-0 z-30 bg-[#F6F2FC]">
-          <div className="max-w-md mx-auto px-[23px] pt-4 pb-2 md:pb-4">
-            <button onClick={() => navigate('/checkout')} className="tap store-main w-full h-12 rounded-full text-[17px] font-semibold">{t('Commander', 'إتمام الطلب')} · <bdi dir="ltr">{total.toFixed(0)} DA</bdi></button>
+        <div lang={lang} dir={dir} className="store fixed bottom-[calc(var(--nav)+env(safe-area-inset-bottom))] md:bottom-0 inset-x-0 z-30 bg-[#F6F2FC]">
+          <div className="max-w-md mx-auto px-[23px] pt-4 pb-2 short:pt-2 md:pb-4">
+            <button onClick={() => navigate('/checkout')} className="tap store-main w-full h-12 short:h-11 rounded-full text-[17px] font-semibold">{t('Commander', 'إتمام الطلب')} · <bdi dir="ltr">{total.toFixed(0)} DA</bdi></button>
           </div>
         </div>
       )}

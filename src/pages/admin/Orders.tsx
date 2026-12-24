@@ -176,13 +176,13 @@ export default function AdminOrders() {
         </div>
       ) : !list.length ? <Empty>{t('Aucune commande ici', 'لا يوجد طلب هنا')}</Empty> : (
         <>
-          <div className="grid gap-3 lg:grid-cols-2 items-start">{list.slice(0, limit).map(o => card(o))}</div>
+          <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 items-start">{list.slice(0, limit).map(o => card(o))}</div>
           {list.length > limit && <Btn onClick={() => setLimit(l => l + PAGE)} className="w-full mt-4">{t(`Afficher plus (${list.length - limit})`, `عرض المزيد (${list.length - limit})`)}</Btn>}
         </>
       )}
 
       {picked && (
-        <div className="sticky bottom-[calc(80px+env(safe-area-inset-bottom))] lg:bottom-4 z-30 mt-4 bg-white rounded-[20px] border border-burgundy/30 shadow-lift p-3 flex flex-wrap items-center gap-2">
+        <div className="sticky bottom-[calc(var(--nav)+12px+env(safe-area-inset-bottom))] lg:bottom-4 z-30 mt-4 bg-white rounded-[20px] border border-burgundy/30 shadow-lift p-3 flex flex-wrap items-center gap-2">
           <span className="flex-1 min-w-28 px-1 text-[15px] font-semibold">{t(`${picked.length} choisie(s)`, `المحدد: ${picked.length}`)}</span>
           <Btn small onClick={() => setPicked(list.slice(0, limit).map(o => o.id))}>{t('Tout', 'الكل')}</Btn>
           <select aria-label={t('Changer le statut', 'تغيير الحالة')} value="" disabled={!picked.length || !!busy} onChange={e => applyAll(e.target.value)} className={`${inputLook} w-auto! h-10!`}>

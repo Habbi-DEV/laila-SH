@@ -71,7 +71,7 @@ export default function AdminProducts() {
       </div>
       <Notice msg={msg} onClose={() => setMsg(null)} />
       {!products ? !msg && <Spinner className="py-20" /> : !list.length ? <Empty>{t('Aucun produit ici', 'لا يوجد منتج هنا')}</Empty> : (
-        <ul className="grid gap-3 lg:grid-cols-2">
+        <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2">
           {list.map(p => (
             <li key={p.id} className="bg-white rounded-[20px] border border-bordergray/70 shadow-soft p-3">
               <div className="flex gap-3">
@@ -88,10 +88,10 @@ export default function AdminProducts() {
                   </p>
                 </div>
               </div>
-              <div className="mt-2 pt-2 border-t border-bordergray flex items-center">
+              <div className="mt-2 pt-2 border-t border-bordergray flex items-center max-[350px]:[&>[title]]:w-9">
                 <button type="button" role="switch" aria-checked={p.status === 'active'} disabled={busy === p.id} onClick={() => setStatus(p, p.status === 'active' ? 'draft' : 'active')}
-                  className="tap h-11 flex items-center gap-2.5 text-sm font-semibold disabled:opacity-50 me-auto">
-                  <span className={`w-11 h-6.5 rounded-full p-[3px] transition-colors ${p.status === 'active' ? 'bg-burgundy' : 'bg-ink/25'}`}><span className={`block w-5 h-5 rounded-full bg-white transition-transform ${p.status === 'active' ? 'ltr:translate-x-[18px] rtl:-translate-x-[18px]' : ''}`} /></span>
+                  className="tap h-11 flex items-center gap-2.5 text-sm font-semibold whitespace-nowrap disabled:opacity-50 me-auto">
+                  <span className={`w-11 h-6.5 shrink-0 rounded-full p-[3px] transition-colors ${p.status === 'active' ? 'bg-burgundy' : 'bg-ink/25'}`}><span className={`block w-5 h-5 rounded-full bg-white transition-transform ${p.status === 'active' ? 'ltr:translate-x-[18px] rtl:-translate-x-[18px]' : ''}`} /></span>
                   {p.status === 'active' ? t('En ligne', 'معروض') : t('Masqué', 'مخفي')}
                 </button>
                 {p.status === 'active' && <IconBtn label={t('Voir dans la boutique', 'عرض في المتجر')} icon={ExternalLink} onClick={() => window.open(`/product/${p.id}`, '_blank', 'noopener')} />}
