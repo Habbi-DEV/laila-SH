@@ -169,7 +169,7 @@ export default function OrderSheet({ order: o, siblings, onClose, onEdit, refres
         </Block>
 
         <Block title={t('Livraison', 'التوصيل')}>
-          <p className="text-[15px] leading-relaxed">{s && <><b>{s.delivery_type === 'desk' ? t('Retrait au bureau', 'الاستلام من المكتب') : t('À domicile', 'إلى المنزل')}</b> · {s.wilaya_id} {wilaya}<br /></>}<bdi>{o.city}</bdi>{o.address && o.address !== o.city && <><br /><bdi>{o.address}</bdi></>}</p>
+          <p className="text-[15px] leading-relaxed">{s && <><b>{s.delivery_type === 'desk' ? t('Retrait au bureau', 'الاستلام من المكتب') : t('À domicile', 'إلى المنزل')}</b> · {s.wilaya_id} {wilaya}<br /></>}<bdi>{o.city}</bdi>{o.address && o.address !== o.city && !/ \(adresse à confirmer\)$|^Stopdesk /.test(o.address) && <><br /><bdi>{o.address}</bdi></>}</p>
           {o.tracking_number && (
             <div className={`mt-3 rounded-[16px] p-3.5 flex items-center gap-3 ${o.tracking_is_fake ? 'bg-rose/10 text-rose' : 'bg-lavender'}`}>
               <span className="flex-1 min-w-0"><span className="block text-sm">{o.tracking_is_fake ? t('Faux numéro : ce colis n’existe pas', 'رقم وهمي: هذا الطرد غير موجود') : t('Suivi ZR Express', 'رقم التتبع لدى ZR Express')}</span><b className="font-mono select-all break-all" dir="ltr">{o.tracking_number}</b></span>

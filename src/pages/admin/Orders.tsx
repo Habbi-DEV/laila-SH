@@ -119,7 +119,7 @@ export default function AdminOrders() {
             {!small && <StatusBadge status={o.status} />}
           </span>
           <span className="mt-2.5 flex items-center gap-2.5">
-            {!small && <span className="flex -space-x-3 rtl:space-x-reverse shrink-0">{(o.items || []).slice(0, 3).map((i, k) => <span key={k} className="w-10 h-10 rounded-full ring-2 ring-white overflow-hidden bg-lavender">{i.image && <img src={i.image} alt="" loading="lazy" className="w-full h-full object-cover" />}</span>)}</span>}
+            {!small && <span className="flex -space-x-3 shrink-0">{(o.items || []).slice(0, 3).map((i, k) => <span key={k} className="w-10 h-10 rounded-full ring-2 ring-white overflow-hidden bg-lavender">{i.image && <img src={i.image} alt="" loading="lazy" className="w-full h-full object-cover" />}</span>)}</span>}
             <span className="flex-1 min-w-0 text-sm text-ink/80"><span className="block truncate"><bdi>{o.city}</bdi>{o.shipping && <> · {o.shipping.delivery_type === 'desk' ? t('Bureau', 'المكتب') : t('Domicile', 'المنزل')}</>}</span><span>{t(`${pieces(o.items)} article(s)`, `عدد القطع: ${pieces(o.items)}`)}</span></span>
             <b className="text-[17px] text-burgundy whitespace-nowrap"><bdi>{da(Number(o.total))}</bdi></b>
           </span>
@@ -132,7 +132,7 @@ export default function AdminOrders() {
           {o.note && !small && <span className="mt-2.5 flex gap-2 text-sm text-ink/80"><StickyNote size={15} aria-hidden className="shrink-0 mt-0.5 text-burgundy" /><span className="line-clamp-2">{o.note}</span></span>}
         </button>
         {!picked && !small && (
-          <div className="flex border-t border-bordergray divide-x divide-bordergray rtl:divide-x-reverse">
+          <div className="flex border-t border-bordergray divide-x divide-bordergray">
             <a href={`tel:${o.phone}`} className="tap flex-1 h-12 flex items-center justify-center gap-2 text-sm font-semibold text-burgundy"><Phone size={16} aria-hidden /> <bdi dir="ltr">{o.phone}</bdi></a>
             {wa && <a href={wa} target="_blank" rel="noopener noreferrer" className="tap flex-1 h-12 flex items-center justify-center gap-2 text-sm font-semibold text-[#17663A]"><MessageCircle size={16} aria-hidden /> {t('WhatsApp', 'واتساب')}</a>}
           </div>
@@ -146,12 +146,12 @@ export default function AdminOrders() {
       <PageHead title={t('Commandes', 'الطلبات')}>
         <Btn small icon={Download} disabled={!list.length} onClick={exportCsv}>{t('Exporter', 'تصدير')}</Btn>
         <Btn small icon={ListChecks} aria-pressed={!!picked} tone={picked ? 'soft' : 'line'} onClick={() => { setPicked(p => (p ? null : [])); setBoard(false); }}>{t('Sélectionner', 'تحديد')}</Btn>
-        <Btn small icon={board ? List : LayoutGrid} onClick={() => { setBoard(b => !b); setPicked(null); }} className="hidden lg:inline-flex">{board ? t('Liste', 'قائمة') : t('Colonnes', 'أعمدة')}</Btn>
+        <Btn small icon={board ? List : LayoutGrid} onClick={() => { setBoard(b => !b); setPicked(null); }} className="max-lg:hidden">{board ? t('Liste', 'قائمة') : t('Colonnes', 'أعمدة')}</Btn>
         <Btn small tone="main" icon={Plus} onClick={() => go({ new: '1' })}>{t('Nouvelle commande', 'طلب جديد')}</Btn>
       </PageHead>
       <div className="space-y-3 mb-4">
         <div className="flex gap-2">
-          <SearchBox value={q} onChange={v => { setQ(v); setLimit(PAGE); }} label={t('Nom, téléphone, ville, numéro', 'اسم أو هاتف أو مدينة أو رقم')} />
+          <SearchBox value={q} onChange={v => { setQ(v); setLimit(PAGE); }} label={t('Nom, téléphone, ville', 'اسم، هاتف، مدينة')} />
           <select aria-label={t('Période', 'الفترة')} value={since} onChange={e => setSince(e.target.value)} className={`${inputLook} w-auto! shrink-0 px-3`}>
             <option value="0">{t('Toutes', 'كل الفترات')}</option><option value="1">{t('24 h', '24 ساعة')}</option><option value="7">{t('7 jours', '7 أيام')}</option><option value="30">{t('30 jours', '30 يومًا')}</option>
           </select>

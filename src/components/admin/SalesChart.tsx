@@ -16,7 +16,7 @@ export default function SalesChart({ series }: { series: Stats['series'] }) {
   const { t, dir } = useLang();
   const [on, setOn] = useState<number | null>(null);
   const top = roof(Math.max(...series.map(d => d.sales)));
-  const every = Math.ceil(series.length / 7);
+  const every = Math.ceil(series.length / 4);
   const name = (d: Stats['series'][number]) => (d.from === d.to ? day(d.from) : `${day(d.from)} – ${day(d.to)}`);
   const count = (n: number) => t(`${n} commande(s)`, `عدد الطلبات: ${n}`);
   const cur = on === null ? null : series[on];
@@ -25,7 +25,7 @@ export default function SalesChart({ series }: { series: Stats['series'] }) {
     <div>
       <div className="flex gap-2">
         <div aria-hidden className="relative w-13 shrink-0 text-xs text-ink/70" style={{ height: H }}>
-          {[top, top / 2, 0].map(v => <bdi key={v} className="absolute end-0 -translate-y-1/2" style={{ top: H - (v / top) * H }}>{num(v)}</bdi>)}
+          {[top, top / 2, 0].map(v => <span key={v} className="absolute end-0 -translate-y-1/2" style={{ top: H - (v / top) * H }}>{num(v)}</span>)}
         </div>
         <div className="relative flex-1 min-w-0" onMouseLeave={() => setOn(null)}>
           <div className="relative" style={{ height: H }}>
@@ -50,7 +50,7 @@ export default function SalesChart({ series }: { series: Stats['series'] }) {
             )}
           </div>
           <div aria-hidden className="flex mt-2 text-xs text-ink/70">
-            {series.map((d, i) => <span key={d.from} className="flex-1 min-w-0 flex justify-center"><span className="whitespace-nowrap">{(series.length - 1 - i) % every === 0 ? day(d.from) : ''}</span></span>)}
+            {series.map((d, i) => <span key={d.from} className="flex-1 min-w-0 h-4 flex justify-center"><span className="whitespace-nowrap">{(series.length - 1 - i) % every === 0 ? day(d.from) : ''}</span></span>)}
           </div>
         </div>
       </div>

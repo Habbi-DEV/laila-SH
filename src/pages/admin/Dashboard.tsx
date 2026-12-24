@@ -6,7 +6,7 @@ import SalesChart from '../../components/admin/SalesChart';
 import { Btn, buttonLook, Card, Chips, Notice, PageHead, StatusBadge } from '../../components/admin/ui';
 import Spinner from '../../components/customer/Spinner';
 import { SystemAPI } from '../../lib/api';
-import { adminError, ago, da, num } from '../../lib/admin';
+import { adminError, ago, da, num, STATUS, statusName } from '../../lib/admin';
 import { useLang } from '../../lib/i18n';
 import type { Stats } from '../../lib/types';
 import { WILAYA_AR } from '../../lib/wilayas';
@@ -78,8 +78,8 @@ export default function AdminDashboard() {
 
           <div className="grid grid-cols-3 gap-2.5">
             {(['pending', 'confirmed', 'shipped'] as const).map(s => (
-              <Link key={s} to={`/admin/orders?status=${s}`} className="tap bg-white rounded-[20px] border border-bordergray/70 shadow-soft p-3 sm:p-4 flex flex-col items-center gap-2 text-center">
-                <span className="text-3xl font-bold">{stats.open[s]}</span><StatusBadge status={s} />
+              <Link key={s} to={`/admin/orders?status=${s}`} className="tap bg-white rounded-[20px] border border-bordergray/70 shadow-soft p-3 sm:p-4 flex flex-col items-center gap-1.5 text-center">
+                <span className="text-3xl font-bold">{stats.open[s]}</span><span className={`w-full rounded-[10px] px-1 py-1 text-[13px] leading-snug font-semibold ${STATUS[s].look}`}>{statusName(s)}</span>
               </Link>
             ))}
           </div>

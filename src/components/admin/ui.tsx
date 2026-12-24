@@ -73,7 +73,7 @@ export function Chips<T extends string>({ value, onChange, options, label }: { v
       {options.map(o => (
         <button key={o.id} type="button" aria-pressed={value === o.id} onClick={() => onChange(o.id)}
           className={`tap shrink-0 h-10 px-4 rounded-full text-sm font-semibold border ${value === o.id ? 'bg-burgundy border-burgundy text-white' : 'bg-white border-bordergray text-ink/75 hover:border-burgundy/40'}`}>
-          {o.label}{o.count !== undefined && <bdi className="ms-1.5 opacity-75">{o.count}</bdi>}
+          {o.label}{o.count !== undefined && <span className="ms-1.5 opacity-75">{o.count}</span>}
         </button>
       ))}
     </div>

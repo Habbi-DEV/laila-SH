@@ -12,7 +12,7 @@ import supabase from '../../lib/supabase';
 import type { AdminEvent } from '../../lib/types';
 
 function device(ua: string) {
-  const os = /iPhone|iPad/.exec(ua)?.[0] || /Android|Windows|Mac OS|Linux/.exec(ua)?.[0] || '';
+  const os = /iPhone|iPad|Android/.exec(ua)?.[0] || /Windows|Mac OS|Linux/.exec(ua)?.[0] || '';
   const app = /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : '';
   return [os, app].filter(Boolean).join(' · ');
 }
