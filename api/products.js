@@ -87,7 +87,7 @@ export default async function handler(req, res) {
   // Prix et stock sont revérifiés à la commande. L'admin (`fresh`) lit toujours la base.
   const cachePublic = () => res.setHeader('Cache-Control', req.headers.authorization || req.query.fresh
     ? 'private, no-store'
-    : 'public, max-age=0, s-maxage=60, stale-while-revalidate=600');
+    : 'public, max-age=0, s-maxage=10');
 
   try {
     // ==========================================
