@@ -35,6 +35,14 @@
       "headers": [{ "key": "Cache-Control", "value": "public, max-age=2592000" }]
     }
   ],
+  "redirects": [
+    {
+      "source": "/:path((?!api/).*)",
+      "has": [{ "type": "host", "value": "laila-sh-v86w.vercel.app" }],
+      "destination": "https://lailashoes.com/:path",
+      "permanent": true
+    }
+  ],
   "rewrites": [
     { "source": "/sitemap.xml", "destination": "/api/sitemap" },
     {
