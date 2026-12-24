@@ -115,12 +115,12 @@ export default function AdminOrders() {
         className={`bg-white rounded-[20px] border shadow-soft ${on ? 'border-burgundy ring-1 ring-burgundy' : o.is_blacklisted ? 'border-rose/50' : 'border-bordergray/70'} ${small ? 'cursor-grab active:cursor-grabbing' : ''}`}>
         <button type="button" aria-pressed={picked ? on : undefined} onClick={() => (picked ? setPicked(on ? picked.filter(x => x !== o.id) : [...picked, o.id]) : go({ open: String(o.id) }))} className="w-full p-4 text-start rounded-[20px]">
           <span className="flex items-start justify-between gap-3">
-            <span className="min-w-0"><span className="block text-[17px] font-bold truncate"><bdi>{o.customer_name}</bdi></span><span className="block text-sm text-ink/70"><bdi>{o.id}</bdi> · {ago(o.created_at)}</span></span>
+            <span className="min-w-0"><span className="block text-[17px] font-bold truncate"><bdi className="cut">{o.customer_name}</bdi></span><span className="block text-sm text-ink/70"><bdi>{o.id}</bdi> · {ago(o.created_at)}</span></span>
             {!small && <StatusBadge status={o.status} />}
           </span>
           <span className="mt-2.5 flex items-center gap-2.5">
             {!small && <span className="flex -space-x-3 shrink-0">{(o.items || []).slice(0, 3).map((i, k) => <span key={k} className="w-10 h-10 rounded-full ring-2 ring-white overflow-hidden bg-lavender">{i.image && <img src={i.image} alt="" loading="lazy" className="w-full h-full object-cover" />}</span>)}</span>}
-            <span className="flex-1 min-w-0 text-sm text-ink/80"><span className="block truncate"><bdi>{o.city}</bdi>{o.shipping && <> · {o.shipping.delivery_type === 'desk' ? t('Bureau', 'المكتب') : t('Domicile', 'المنزل')}</>}</span><span>{t(`${pieces(o.items)} article(s)`, `عدد القطع: ${pieces(o.items)}`)}</span></span>
+            <span className="flex-1 min-w-0 text-sm text-ink/80"><span className="block truncate"><bdi>{o.city}</bdi>{o.shipping && <> · {o.shipping.delivery_type === 'desk' ? t('Bureau', 'المكتب') : t('Domicile', 'المنزل')}</>}</span><span className="block truncate">{t(`${pieces(o.items)} article(s)`, `عدد القطع: ${pieces(o.items)}`)}</span></span>
             <b className="text-[17px] text-burgundy whitespace-nowrap"><bdi>{da(Number(o.total))}</bdi></b>
           </span>
           <span className="flex flex-wrap gap-1.5 mt-2.5 empty:hidden">
@@ -176,13 +176,13 @@ export default function AdminOrders() {
         </div>
       ) : !list.length ? <Empty>{t('Aucune commande ici', 'لا يوجد طلب هنا')}</Empty> : (
         <>
-          <div className="grid gap-3 lg:grid-cols-2 items-start">{list.slice(0, limit).map(o => card(o))}</div>
+          <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 items-start">{list.slice(0, limit).map(o => card(o))}</div>
           {list.length > limit && <Btn onClick={() => setLimit(l => l + PAGE)} className="w-full mt-4">{t(`Afficher plus (${list.length - limit})`, `عرض المزيد (${list.length - limit})`)}</Btn>}
         </>
       )}
 
       {picked && (
-        <div className="sticky bottom-[calc(80px+env(safe-area-inset-bottom))] lg:bottom-4 z-30 mt-4 bg-white rounded-[20px] border border-burgundy/30 shadow-lift p-3 flex flex-wrap items-center gap-2">
+        <div className="sticky bottom-[calc(var(--nav)+12px+env(safe-area-inset-bottom))] lg:bottom-4 z-30 mt-4 bg-white rounded-[20px] border border-burgundy/30 shadow-lift p-3 flex flex-wrap items-center gap-2">
           <span className="flex-1 min-w-28 px-1 text-[15px] font-semibold">{t(`${picked.length} choisie(s)`, `المحدد: ${picked.length}`)}</span>
           <Btn small onClick={() => setPicked(list.slice(0, limit).map(o => o.id))}>{t('Tout', 'الكل')}</Btn>
           <select aria-label={t('Changer le statut', 'تغيير الحالة')} value="" disabled={!picked.length || !!busy} onChange={e => applyAll(e.target.value)} className={`${inputLook} w-auto! h-10!`}>

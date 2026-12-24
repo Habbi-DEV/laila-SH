@@ -13,7 +13,7 @@ const TONES = {
 };
 export type Tone = keyof typeof TONES;
 export const buttonLook = (tone: Tone = 'line', small = false) =>
-  `tap inline-flex items-center justify-center gap-2 rounded-full font-semibold whitespace-nowrap disabled:opacity-50 ${small ? 'h-10 px-4 text-sm' : 'h-12 px-5 text-[15px]'} ${TONES[tone]}`;
+  `tap inline-flex items-center justify-center gap-2 rounded-full font-semibold whitespace-nowrap [&_svg]:shrink-0 disabled:opacity-50 ${small ? 'h-10 px-4 text-sm' : 'h-12 px-5 max-[350px]:px-3 text-[15px]'} ${TONES[tone]}`;
 
 export function Btn({ tone = 'line', small, busy, icon: Icon, children, className = '', disabled, ...rest }:
   ButtonHTMLAttributes<HTMLButtonElement> & { tone?: Tone; small?: boolean; busy?: boolean; icon?: LucideIcon }) {
@@ -124,12 +124,12 @@ export function Sheet({ title, onClose, children, footer, small }: { title: Reac
       onMouseDown={e => { if (e.target === ref.current) onClose(); }}
       className={`sheet ${small ? 'small' : ''} bg-white p-0 text-ink`}>
       <div className={`flex flex-col ${small ? 'max-h-[90dvh]' : 'max-h-[94dvh] md:max-h-none md:h-full'}`}>
-        <div className="flex items-center gap-3 border-b border-bordergray ps-5 pe-2.5 h-16 shrink-0">
+        <div className="flex items-center gap-3 border-b border-bordergray ps-5 pe-2.5 h-16 short:h-12 shrink-0">
           <h2 className="flex-1 min-w-0 text-lg truncate">{title}</h2>
           <IconBtn label={t('Fermer', 'إغلاق')} icon={X} onClick={onClose} />
         </div>
         <div className="flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5">{children}</div>
-        {footer && <div className="shrink-0 border-t border-bordergray bg-white p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">{footer}</div>}
+        {footer && <div className="shrink-0 border-t border-bordergray bg-white p-4 short:pt-2 pb-[calc(1rem+env(safe-area-inset-bottom))] short:pb-[calc(.5rem+env(safe-area-inset-bottom))]">{footer}</div>}
       </div>
     </dialog>
   );

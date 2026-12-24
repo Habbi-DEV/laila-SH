@@ -95,12 +95,12 @@ export default function AdminInventory() {
       </div>
       <Notice msg={msg} onClose={() => setMsg(null)} className="mb-4 sticky top-18 lg:top-4 z-20 shadow-lift" />
       {!products ? !msg && <Spinner className="py-20" /> : !list.length ? <Empty>{t('Aucun produit ici', 'لا يوجد منتج هنا')}</Empty> : (
-        <div className="grid gap-4 xl:grid-cols-2 items-start">
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2 items-start">
           {list.map(p => (
             <Card key={p.id}>
               <div className="flex items-center gap-3">
                 <span className="w-14 h-14 shrink-0 rounded-[14px] overflow-hidden bg-lavender flex items-center justify-center text-burgundy/40">{p.cover_image ? <img src={p.cover_image} alt="" loading="lazy" className="w-full h-full object-cover" /> : <Package size={20} />}</span>
-                <div className="flex-1 min-w-0"><h2 className="text-base truncate"><bdi>{p.name}</bdi></h2><p className="text-sm text-ink/70">{t(p.category_name || '', categoryAr(p.category_name || ''))}{p.status === 'draft' && ` · ${t('Masqué', 'مخفي')}`}</p></div>
+                <div className="flex-1 min-w-0"><h2 className="text-base truncate"><bdi className="cut">{p.name}</bdi></h2><p className="text-sm text-ink/70">{t(p.category_name || '', categoryAr(p.category_name || ''))}{p.status === 'draft' && ` · ${t('Masqué', 'مخفي')}`}</p></div>
                 <b className={total(p) ? '' : 'text-rose'}>{total(p) ? t(`${total(p)} pièces`, `${total(p)} قطعة`) : t('Épuisé', 'نفد')}</b>
               </div>
               {p.variants.map(v => {

@@ -39,7 +39,7 @@ export default function AdminAccount() {
     <AdminShell title={t('Sécurité', 'الحماية')}>
       <PageHead title={t('Sécurité', 'الحماية')} text={<bdi>{user?.email}</bdi>} />
       <Notice msg={msg} onClose={() => setMsg(null)} />
-      <div className="grid gap-4 lg:grid-cols-2 items-start">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 items-start">
         <div className="space-y-4">
           <TwoStep />
           <Card><h2 className="text-lg mb-4">{t('Changer le mot de passe', 'تغيير كلمة المرور')}</h2>

@@ -170,12 +170,12 @@ export default function ProductPage() {
               <p dir="ltr" className="flex items-center gap-1 whitespace-nowrap">
                 <span className="text-[#F5A623]"><TagIcon /></span>
                 <b className="font-bold text-black">−{Math.round((1 - final / oldPrice) * 100)}%</b>
-                <span dir={dir}>({t('économisez', 'توفّر')} <bdi dir="ltr">{(oldPrice - final).toFixed(0)} DA</bdi>)</span>
+                <span dir={dir} className={lang === 'fr' ? 'max-[379px]:hidden' : ''}>({t('économisez', 'توفّر')} <bdi dir="ltr">{(oldPrice - final).toFixed(0)} DA</bdi>)</span>
               </p>
             )}
           </div>
           <div className="mt-[3px] flex items-start justify-between gap-3">
-            <h1 lang="fr" className="text-[24px] font-bold leading-[26px] tracking-normal!">{product.name}</h1>
+            <h1 lang="fr" className="min-w-0 [overflow-wrap:anywhere] text-[24px] font-bold leading-[26px] tracking-normal!">{product.name}</h1>
             <p dir="ltr" className={`shrink-0 flex items-baseline gap-1 leading-[26px] ${product.name.length > 14 ? 'flex-col items-end gap-0' : 'max-[380px]:flex-col max-[380px]:items-end max-[380px]:gap-0'}`}>
               <span className="text-[26px] font-bold text-burgundy whitespace-nowrap">{final.toFixed(0)} DA</span>
               {oldPrice > final && <span className="text-[15px] leading-[18px] font-medium text-[#555] line-through whitespace-nowrap">{oldPrice.toFixed(0)} DA</span>}
@@ -231,9 +231,9 @@ export default function ProductPage() {
 
           {totalStock > 0 && (
             <div ref={formRef} dir={dir} className="mt-9 scroll-mt-28">
-              <div className="mb-3 flex items-center gap-3">
+              <div className="mb-3 flex flex-wrap items-center gap-3">
                 {images[0] && <Img width={128} src={images[0]} className="w-14 h-14 rounded-[14px] object-cover shrink-0" />}
-                <div className="min-w-0 flex-1">
+                <div className="min-w-[110px] flex-1">
                   <p className="text-[18px] font-bold leading-7">{t('Commandez ici', 'اطلب من هنا')}</p>
                   <p className="text-[14px] text-[#555]"><bdi>{variant?.color_name}</bdi>{selSize && <>{' · '}<bdi>{sizeLabel(selSize, t)}</bdi></>}{qty > 1 && <>{' · '}<bdi dir="ltr">× {qty}</bdi></>}{' · '}<bdi dir="ltr">{(final * qty).toFixed(0)} DA</bdi></p>
                 </div>
@@ -258,11 +258,11 @@ export default function ProductPage() {
 
       <div lang={lang} inert={formVisible} className={`fixed bottom-0 inset-x-0 z-40 bg-[#F6F2FC] pb-[env(safe-area-inset-bottom)] transition-transform ${formVisible ? 'translate-y-[120%]' : ''}`}>
         {err && <p role="alert" dir={dir} className="text-[14px] text-rose text-center pt-2 px-5">{err}</p>}
-        <div className="max-w-md md:max-w-5xl mx-auto px-[23px] pt-6 pb-[23px] flex items-center gap-[14px]">
+        <div className="max-w-md md:max-w-5xl mx-auto px-[23px] pt-6 pb-[23px] short:py-2 flex items-center gap-[14px]">
           {totalStock > 0 ? (
             <>
               <QtyPill qty={qty} onLess={less} onMore={more} />
-              <button onClick={handleOrder} className="tap store-main flex-1 min-w-0 h-11 rounded-full text-[16px] flex items-center justify-center gap-[7px] whitespace-nowrap">
+              <button onClick={handleOrder} className="tap store-main flex-1 min-w-0 h-11 rounded-full text-[16px] max-[350px]:text-[15px] flex items-center justify-center gap-[7px] max-[350px]:gap-1.5 whitespace-nowrap">
                 <span className="max-[379px]:hidden"><CartIcon size={21} /></span> <span className="font-semibold">{t('Commander', 'اطلب الآن')}</span> <b className="font-bold">{(final * qty).toFixed(0)} DA</b>
               </button>
             </>

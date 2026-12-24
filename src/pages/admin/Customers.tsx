@@ -66,12 +66,12 @@ export default function AdminCustomers() {
       {!open && <Notice msg={msg} onClose={() => setMsg(null)} />}
       {!customers ? !msg && <Spinner className="py-20" /> : !list.length ? <Empty>{t('Aucun client ici', 'لا يوجد زبون هنا')}</Empty> : (
         <>
-          <ul className="grid gap-3 lg:grid-cols-2">
+          <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2">
             {list.slice(0, limit).map(c => (
               <li key={c.phone}>
                 <button type="button" onClick={() => { setPhone(c.phone); setNotes(c.notes || ''); setMsg(null); }} className={`tap w-full h-full bg-white rounded-[20px] border shadow-soft p-4 text-start ${c.is_blacklisted ? 'border-rose/50' : 'border-bordergray/70'}`}>
                   <span className="flex items-start justify-between gap-3">
-                    <span className="min-w-0"><b className="block text-[17px] truncate"><bdi>{c.name || c.phone}</bdi></b><span className="text-sm text-ink/70"><bdi dir="ltr">{c.phone}</bdi>{c.city && <> · <bdi>{c.city}</bdi></>}</span></span>
+                    <span className="min-w-0"><b className="block text-[17px] truncate"><bdi className="cut">{c.name || c.phone}</bdi></b><span className="text-sm text-ink/70"><bdi dir="ltr">{c.phone}</bdi>{c.city && <> · <bdi>{c.city}</bdi></>}</span></span>
                     {c.is_blacklisted && <span className="inline-flex items-center gap-1 rounded-full px-2.5 h-6 text-xs font-semibold bg-rose/10 text-rose shrink-0"><ShieldAlert size={12} aria-hidden /> {t('Bloqué', 'محظور')}</span>}
                   </span>
                   <span className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-sm">
@@ -96,7 +96,7 @@ export default function AdminCustomers() {
               {wa && <a href={wa} target="_blank" rel="noopener noreferrer" className={buttonLook()}><MessageCircle size={18} aria-hidden /> {t('WhatsApp', 'واتساب')}</a>}
             </div>
             <dl className="grid grid-cols-3 gap-2 text-center">
-              {[[t('Commandes', 'الطلبات'), open.orders.length], [t('Livrées', 'المسلّمة'), count(open, 'delivered')], [t('Retours', 'المُرجعة'), count(open, 'returned')]].map(([k, v]) => <div key={k} className="rounded-[16px] bg-lavender p-3"><dt className="text-sm text-ink/70">{k}</dt><dd className="text-2xl font-bold">{v}</dd></div>)}
+              {[[t('Commandes', 'الطلبات'), open.orders.length], [t('Livrées', 'المسلّمة'), count(open, 'delivered')], [t('Retours', 'المُرجعة'), count(open, 'returned')]].map(([k, v]) => <div key={k} className="rounded-[16px] bg-lavender px-1 py-3"><dt className="text-sm text-ink/70">{k}</dt><dd className="text-2xl font-bold">{v}</dd></div>)}
             </dl>
             <div>
               <label htmlFor="c-notes" className="block mb-1.5 text-sm font-medium">{t('Notes, visibles par vous seul', 'ملاحظات تراها أنت فقط')}</label>

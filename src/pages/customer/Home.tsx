@@ -34,18 +34,18 @@ export default function Home() {
 
   return (
     <div className="store min-h-screen bg-white pb-28">
-      <section dir="ltr" className="relative h-[430px] md:h-[600px]">
+      <section dir="ltr" className="relative h-[430px] short:h-[320px] md:h-[600px]">
         <img src="/images/hero.webp" srcSet="/images/hero-800.webp 800w, /images/hero.webp 1402w" sizes="100vw" alt="" className="absolute inset-0 w-full h-full object-cover object-top" fetchPriority="high" />
-        <TopBar overlay langSwitch />
-        <div className="absolute z-10 left-[23px] md:left-[max(23px,calc(50%-36rem+23px))] top-[92px] md:top-[36%] flex flex-col items-start gap-4 md:gap-7">
+        <TopBar overlay langSwitch wide />
+        <div className="absolute z-10 left-[23px] sm:left-[max(23px,calc(50%-21rem+23px))] md:left-[max(23px,calc(50%-36rem+23px))] top-[92px] md:top-[36%] flex flex-col items-start gap-4 md:gap-7">
           <h1 className="sr-only">{t('Laila Shoes, chaussures et sacs pour femme', 'Laila Shoes، أحذية وحقائب نسائية')}</h1>
           <Link to="/shop" lang={lang} className="tap store-main h-11 px-6 rounded-full text-[15px] font-semibold flex items-center shadow-[0_8px_18px_-6px_rgba(80,41,188,0.6)]">{t('Voir la boutique', 'تصفّح المتجر')}</Link>
         </div>
       </section>
 
       <main lang={lang} dir={dir} className="relative -mt-[42px] rounded-t-[42px] bg-white">
-        <div className="max-w-md md:max-w-6xl mx-auto px-[23px] pt-[23px]">
-          <section aria-label={t('Catégories', 'الأقسام')} className="grid grid-cols-2 gap-3 md:gap-6 md:max-w-2xl md:mx-auto">
+        <div className="max-w-md sm:max-w-2xl md:max-w-6xl mx-auto px-[23px] pt-[23px]">
+          <section aria-label={t('Catégories', 'الأقسام')} className="grid grid-cols-2 gap-3 md:gap-6 sm:max-w-md md:max-w-2xl sm:mx-auto">
             {categories.map(c => (
               <Link key={c.id} to={`/shop/${c.slug}`} className="tap group relative aspect-[4/5] rounded-2xl overflow-hidden shadow-[0_8px_28px_-8px_rgba(0,0,0,0.2)]">
                 <Img width={480} loading="eager" src={c.image} alt="" className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" />
@@ -58,15 +58,15 @@ export default function Home() {
             ))}
           </section>
 
-          <TrustBoxes className="mt-5 md:max-w-2xl md:mx-auto" />
+          <TrustBoxes className="mt-5 sm:max-w-md md:max-w-2xl sm:mx-auto" />
 
           {!loading && selection.length > 0 && (
             <section className="mt-9">
               <div className="flex items-center justify-between mb-4">
                 <h2 className="text-[22px] font-bold">{t('Sélection', 'مختارات')}</h2>
-                <Link to="/shop" className="py-2 text-[14px] font-semibold text-burgundy">{t('Tout voir', 'عرض الكل')}</Link>
+                <Link to="/shop" className="py-2.5 text-[14px] font-semibold text-burgundy">{t('Tout voir', 'عرض الكل')}</Link>
               </div>
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-5">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 md:gap-5">
                 {selection.map(p => <ProductCard key={p.id} product={p} />)}
               </div>
             </section>
@@ -79,7 +79,7 @@ export default function Home() {
             ) : coupsDeCoeur.length === 0 ? (
               <p className="text-[15px] text-[#555] text-center py-12">{t('Aucun produit pour le moment', 'لا توجد منتجات حاليًا')}</p>
             ) : (
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-5">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 md:gap-5">
                 {coupsDeCoeur.map(p => <ProductCard key={p.id} product={p} />)}
               </div>
             )}

@@ -71,7 +71,7 @@ export default function AdminProducts() {
       </div>
       <Notice msg={msg} onClose={() => setMsg(null)} />
       {!products ? !msg && <Spinner className="py-20" /> : !list.length ? <Empty>{t('Aucun produit ici', 'لا يوجد منتج هنا')}</Empty> : (
-        <ul className="grid gap-3 lg:grid-cols-2">
+        <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2">
           {list.map(p => (
             <li key={p.id} className="bg-white rounded-[20px] border border-bordergray/70 shadow-soft p-3">
               <div className="flex gap-3">
@@ -79,7 +79,7 @@ export default function AdminProducts() {
                   {p.cover_image ? <img src={p.cover_image} alt="" loading="lazy" className="w-full h-full object-cover" /> : <Package size={24} />}
                 </Link>
                 <div className="flex-1 min-w-0">
-                  <p className="font-semibold truncate"><bdi>{p.name}</bdi></p>
+                  <p className="font-semibold truncate"><bdi className="cut">{p.name}</bdi></p>
                   <p className="text-sm text-ink/70 truncate">{t(p.category_name || '', categoryAr(p.category_name))}</p>
                   <p className="mt-1 flex flex-wrap items-baseline gap-x-2 text-[15px]">
                     <b className="text-burgundy"><bdi>{da(effectivePrice(Number(p.price), Number(p.discount || 0)))}</bdi></b>
@@ -88,10 +88,10 @@ export default function AdminProducts() {
                   </p>
                 </div>
               </div>
-              <div className="mt-2 pt-2 border-t border-bordergray flex items-center">
+              <div className="mt-2 pt-2 border-t border-bordergray flex items-center max-[350px]:[&>[title]]:w-9">
                 <button type="button" role="switch" aria-checked={p.status === 'active'} disabled={busy === p.id} onClick={() => setStatus(p, p.status === 'active' ? 'draft' : 'active')}
-                  className="tap h-11 flex items-center gap-2.5 text-sm font-semibold disabled:opacity-50 me-auto">
-                  <span className={`w-11 h-6.5 rounded-full p-[3px] transition-colors ${p.status === 'active' ? 'bg-burgundy' : 'bg-ink/25'}`}><span className={`block w-5 h-5 rounded-full bg-white transition-transform ${p.status === 'active' ? 'ltr:translate-x-[18px] rtl:-translate-x-[18px]' : ''}`} /></span>
+                  className="tap h-11 flex items-center gap-2.5 text-sm font-semibold whitespace-nowrap disabled:opacity-50 me-auto">
+                  <span className={`w-11 h-6.5 shrink-0 rounded-full p-[3px] transition-colors ${p.status === 'active' ? 'bg-burgundy' : 'bg-ink/25'}`}><span className={`block w-5 h-5 rounded-full bg-white transition-transform ${p.status === 'active' ? 'ltr:translate-x-[18px] rtl:-translate-x-[18px]' : ''}`} /></span>
                   {p.status === 'active' ? t('En ligne', 'معروض') : t('Masqué', 'مخفي')}
                 </button>
                 {p.status === 'active' && <IconBtn label={t('Voir dans la boutique', 'عرض في المتجر')} icon={ExternalLink} onClick={() => window.open(`/product/${p.id}`, '_blank', 'noopener')} />}

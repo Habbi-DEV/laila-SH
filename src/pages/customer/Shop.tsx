@@ -114,15 +114,15 @@ export default function Shop() {
       <div className="flex gap-2 mb-3 md:max-w-xl">
         <div className="relative flex-1 min-w-0">
           <Search size={18} className="absolute start-4 top-1/2 -translate-y-1/2 text-[#666] pointer-events-none" />
-          <input type="search" aria-label={t('Rechercher un produit', 'ابحث عن منتج')} placeholder={t('Rechercher', 'ابحث')} value={query} onChange={e => setQuery(e.target.value)}
-            className="w-full h-11 ps-11 pe-3 rounded-full bg-[#F4F3FB] text-[16px] placeholder:text-[#666] outline-none focus:ring-2 focus:ring-burgundy" />
+          <input type="search" aria-label={t('Rechercher un produit', 'ابحث عن منتج')} placeholder={t('Chercher', 'ابحث')} value={query} onChange={e => setQuery(e.target.value)}
+            className="w-full h-11 ps-11 max-[379px]:ps-10 pe-3 rounded-full bg-[#F4F3FB] text-[16px] placeholder:text-[#666] outline-none focus:ring-2 focus:ring-burgundy" />
         </div>
         <div className="relative">
         <select aria-label={t('Trier', 'الترتيب')} value={sort} onChange={e => setSort(e.target.value as Sort)}
-          className="h-11 appearance-none ps-4 pe-9 rounded-full bg-[#F4F3FB] text-[14px] font-semibold text-[#444] outline-none focus:ring-2 focus:ring-burgundy">
-          <option value="recent">{t('Nouveautés', 'الأحدث')}</option>
-          <option value="asc">{t('Prix croissant', 'الأرخص أولًا')}</option>
-          <option value="desc">{t('Prix décroissant', 'الأغلى أولًا')}</option>
+          className="h-11 appearance-none ps-4 pe-9 max-[379px]:ps-3.5 max-[379px]:pe-8 rounded-full bg-[#F4F3FB] text-[16px] font-semibold text-[#444] outline-none focus:ring-2 focus:ring-burgundy">
+          <option value="recent">{t('Récents', 'الأحدث')}</option>
+          <option value="asc">{t('Moins chers', 'الأرخص أولًا')}</option>
+          <option value="desc">{t('Plus chers', 'الأغلى أولًا')}</option>
         </select>
         <ChevronDown size={17} className="absolute end-3 top-1/2 -translate-y-1/2 text-[#555] pointer-events-none" />
         </div>
@@ -138,7 +138,7 @@ export default function Shop() {
         <div className="fade-in flex gap-5 pb-2">
           {SHOE_SUBFILTERS.map(sf => (
             <button key={sf.key} aria-pressed={shoeSubFilter === sf.key} onClick={() => setShoeSubFilter(sf.key)}
-              className={`h-10 text-[14px] font-semibold border-b-2 ${shoeSubFilter === sf.key ? 'border-burgundy text-burgundy' : 'border-transparent text-[#555]'}`}>{t(sf.fr, sf.ar)}</button>
+              className={`h-11 min-w-11 text-[14px] font-semibold border-b-2 ${shoeSubFilter === sf.key ? 'border-burgundy text-burgundy' : 'border-transparent text-[#555]'}`}>{t(sf.fr, sf.ar)}</button>
           ))}
         </div>
       )}
@@ -165,7 +165,7 @@ export default function Shop() {
           {(selSize || query) && <button onClick={() => { setSelSize(null); setQuery(''); }} className="tap h-11 px-4 mt-3 text-[15px] font-semibold text-burgundy">{t('Effacer les filtres', 'إزالة التصفية')}</button>}
         </div>
       ) : (
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-3 md:gap-x-5 gap-y-6">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-x-3 md:gap-x-5 gap-y-6">
           {filtered.map((p, i) => <ProductCard key={p.id} product={p} priority={i < 2} />)}
         </div>
       )}

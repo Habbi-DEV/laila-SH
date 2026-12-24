@@ -63,7 +63,7 @@ export default function AdminRoute({ children }: { children: React.ReactNode }) 
       text={state === 'denied'
         ? t('Ce compte n’a pas accès à l’administration. S’il s’agit du vôtre, ajoutez son email à ADMIN_EMAILS dans Vercel puis redéployez.', 'ليس لهذا الحساب حق دخول لوحة التحكم. إن كان حسابك، أضف بريده إلى ADMIN_EMAILS في Vercel ثم أعد النشر.')
         : t('Vérifiez votre connexion puis réessayez.', 'تحقق من الإنترنت ثم حاول مرة أخرى.')}>
-      <div className="grid gap-2.5">
+      <div className="grid grid-cols-1 gap-2.5">
         {state === 'error' && <Btn tone="main" onClick={() => setState('checking')}>{t('Réessayer', 'إعادة المحاولة')}</Btn>}
         <Btn onClick={() => signOut()}>{t('Se déconnecter', 'تسجيل الخروج')}</Btn>
       </div>

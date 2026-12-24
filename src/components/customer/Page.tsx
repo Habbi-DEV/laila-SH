@@ -9,8 +9,8 @@ export default function Page({ children, showBack, nav = true, wide, langSwitch 
   const { lang, dir } = useLang();
   return (
     <div className="store min-h-screen bg-white">
-      <TopBar showBack={showBack} langSwitch={langSwitch} />
-      <main lang={lang} dir={dir} className={`max-w-md mx-auto px-[23px] pb-32 pt-6 ${wide ? 'md:max-w-6xl' : ''}`}>{children}</main>
+      <TopBar showBack={showBack} langSwitch={langSwitch} wide={wide} />
+      <main lang={lang} dir={dir} className={`max-w-md mx-auto px-[23px] pb-32 pt-6 short:pt-4 ${wide ? 'sm:max-w-2xl md:max-w-6xl' : ''}`}>{children}</main>
       {nav && <BottomNav />}
     </div>
   );

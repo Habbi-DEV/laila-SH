@@ -93,7 +93,7 @@ export default function TwoStep() {
           <form onSubmit={confirm} className="space-y-4 text-[15px]">
             <p>{t('1. Installez Google Authenticator, puis scannez ce code avec l’application.', '1. ثبّت تطبيق Google Authenticator ثم امسح هذا الرمز به.')}</p>
             <img src={setup.qr} alt={t('Code QR', 'رمز QR')} className="w-48 h-48 mx-auto bg-white" />
-            <details><summary className="cursor-pointer font-semibold text-burgundy">{t('L’application est sur ce même téléphone ?', 'التطبيق على هذا الهاتف نفسه؟')}</summary>
+            <details><summary className="cursor-pointer py-2.5 font-semibold text-burgundy">{t('L’application est sur ce même téléphone ?', 'التطبيق على هذا الهاتف نفسه؟')}</summary>
               <p className="mt-2">{t('Choisissez « Saisir une clé » dans l’application et collez :', 'اختر «إدخال مفتاح الإعداد» في التطبيق والصق:')}</p><code dir="ltr" className="mt-1.5 block select-all break-all rounded-[12px] bg-lavender p-3 text-sm">{setup.secret}</code></details>
             <p>{t('2. Saisissez le code à 6 chiffres affiché.', '2. أدخل الرمز المكوّن من 6 أرقام.')}</p>
             <CodeInput value={code} onChange={setCode} />

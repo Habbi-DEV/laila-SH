@@ -90,7 +90,7 @@ export default function AdminDelivery() {
       <div className="mb-4"><SearchBox value={q} onChange={setQ} label={t('Chercher une wilaya', 'ابحث عن ولاية')} /></div>
       <Notice msg={msg} onClose={() => setMsg(null)} />
       {!wilayas ? !msg && <Spinner className="py-20" /> : !list.length ? <Empty>{t('Aucune wilaya', 'لا توجد ولاية')}</Empty> : (
-        <ul className="grid gap-2.5 md:grid-cols-2 xl:grid-cols-3">
+        <ul className="grid grid-cols-1 gap-2.5 md:grid-cols-2 xl:grid-cols-3">
           {list.map(w => (
             <li key={w.id} className="bg-white rounded-[18px] border border-bordergray/70 shadow-soft p-3.5">
               <p className="mb-2 font-bold">{w.id} · {t(w.name, WILAYA_AR[w.id] || w.name)}</p>
@@ -100,8 +100,8 @@ export default function AdminDelivery() {
         </ul>
       )}
       {changed.length > 0 && (
-        <div className="sticky bottom-[calc(80px+env(safe-area-inset-bottom))] lg:bottom-4 z-30 mt-4 bg-white rounded-[20px] border border-burgundy/30 shadow-lift p-3 flex items-center gap-2">
-          <span className="flex-1 px-1 text-[15px] font-semibold">{t(`${changed.length} wilaya(s) modifiée(s)`, `ولايات معدّلة: ${changed.length}`)}</span>
+        <div className="sticky bottom-[calc(var(--nav)+12px+env(safe-area-inset-bottom))] lg:bottom-4 z-30 mt-4 bg-white rounded-[20px] border border-burgundy/30 shadow-lift p-3 flex flex-wrap items-center justify-end gap-2">
+          <span className="flex-1 min-w-32 px-1 text-[15px] font-semibold">{t(`${changed.length} wilaya(s) modifiée(s)`, `ولايات معدّلة: ${changed.length}`)}</span>
           <Btn small disabled={!!busy} onClick={() => setEdits({})}>{t('Annuler', 'إلغاء')}</Btn>
           <Btn small tone="main" busy={busy === 'save'} disabled={!!busy} onClick={save}>{t('Enregistrer', 'حفظ')}</Btn>
         </div>
