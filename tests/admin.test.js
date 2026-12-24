@@ -6,6 +6,7 @@ mock.module('../api/_utils/db-client.js', { defaultExport: fake });
 const orders = (await import('../api/orders.js')).default;
 const products = (await import('../api/products.js')).default;
 const system = (await import('../api/system.js')).default;
+const shop = (await import('../api/shop.js')).default;
 const users = (await import('../api/users.js')).default;
 
 const ADMIN = { id: 'a', email: 'boss@shop.dz', email_confirmed_at: 'x' };
@@ -35,7 +36,7 @@ test('nouvelles fonctions : refusées sans compte administrateur, rien n’est �
   const { body } = await place();
   const before = JSON.stringify(db);
   const all = [[orders, 'POST', 'manual'], [orders, 'POST', 'event'], [orders, 'PUT', 'edit'], [orders, 'PUT', 'wilaya'], [orders, 'GET', 'events'],
-    [users, 'GET', 'customer'], [users, 'PUT', 'customer'], [users, 'GET', 'verify'], [system, 'GET', 'stats'], [system, 'GET', 'events'], [system, 'GET', 'pending'], [system, 'POST', 'security'], [system, 'GET', 'telegram'], [system, 'POST', 'telegram'],
+    [users, 'GET', 'customer'], [users, 'PUT', 'customer'], [users, 'GET', 'verify'], [system, 'GET', 'stats'], [system, 'GET', 'events'], [system, 'GET', 'pending'], [system, 'POST', 'security'], [system, 'GET', 'telegram'], [system, 'POST', 'telegram'], [shop, 'GET', 'manage'], [shop, 'PUT', 'settings'], [shop, 'PUT', 'review'], [shop, 'DELETE', 'review'],
     [products, 'GET', 'inventory'], [products, 'PUT', 'inventory'], [products, 'PUT', 'variant'], [products, 'PUT', 'product'], [products, 'POST', 'product'], [products, 'DELETE', 'product']];
   for (const user of [null, { ...ADMIN, email: 'intrus@x.com' }]) {
     state.user = user;

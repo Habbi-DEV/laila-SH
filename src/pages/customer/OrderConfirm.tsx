@@ -47,7 +47,7 @@ export default function OrderConfirm() {
                 </li>
               ))}
             </ol>
-            {order ? <OrderCard order={order} /> : err
+            {order ? <OrderCard order={order} phone={ref.phone} /> : err
               ? <p className="text-[15px] text-[#555] text-center">{t('Votre commande est bien reçue, mais son détail ne s’affiche pas pour le moment.', 'وصلنا طلبك، لكن تفاصيله لا تظهر الآن.')}</p>
               : <OrderListSkeleton count={1} />}
             <WhatsAppButton message={t(`Bonjour, au sujet de ma commande n° ${ref.id}`, `السلام عليكم، بخصوص طلبي رقم ${ref.id}`)} />

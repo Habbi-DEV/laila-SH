@@ -10,20 +10,23 @@ import QtyPill from '../../components/customer/QtyPill';
 import TrustBoxes from '../../components/customer/TrustBoxes';
 import DeliveryPromise from '../../components/customer/DeliveryPromise';
 import JsonLd from '../../components/customer/JsonLd';
+import Reviews from '../../components/customer/Reviews';
 import RelatedProducts from '../../components/customer/RelatedProducts';
 import SizeGuide from '../../components/customer/SizeGuide';
 import OrderForm from '../../components/customer/OrderForm';
 import WhatsAppButton from '../../components/customer/WhatsAppButton';
 import { usePageMeta } from '../../lib/usePageMeta';
 import { ProductDetailSkeleton } from '../../components/customer/Skeleton';
-import { ProductsAPI } from '../../lib/api';
+import { ProductsAPI, ShopAPI } from '../../lib/api';
 import { addToCart, effectivePrice, maxQtyOf } from '../../lib/cart';
 import { toggleFavorite, useFavorites } from '../../lib/favorites';
 import { descriptionIn } from '../../lib/description';
 import { categoryAr, tr, useLang } from '../../lib/i18n';
 import { catalogError } from '../../lib/orderError';
+import { average } from '../../lib/average';
+import { track } from '../../lib/pixel';
 import { isEu, sizeLabel } from '../../lib/sizes';
-import type { CartItem, Product, ProductVariant } from '../../lib/types';
+import type { CartItem, Product, ProductVariant, Review } from '../../lib/types';
 
 export default function ProductPage() {
   const { id } = useParams();
@@ -47,6 +50,7 @@ export default function ProductPage() {
   const [fullText, setFullText] = useState(false);
   const [qty, setQty] = useState(1);
   const favorite = useFavorites().includes(Number(id));
+  const [reviews, setReviews] = useState<Review[]>([]);
   const [newPrice, setNewPrice] = useState<number | null>(null); // prix changé pendant la commande
 
   // Le formulaire a son propre bouton : la barre du bas s'efface quand il est à l'écran.
@@ -66,16 +70,23 @@ export default function ProductPage() {
 
   useEffect(() => {
     if (!id) return;
-    setLoading(true); setErr(''); setProduct(null); setNewPrice(null); setFullText(false);
-    ProductsAPI.getProductById(id)
+    setLoading(true); setErr(''); setProduct(null); setNewPrice(null); setFullText(false);    ProductsAPI.getProductById(id)
       .then(d => {
         setProduct(d.product);
         setVariants(d.variants || []);
+        track('ViewContent', [{ productId: d.product.id, name: d.product.name, qty: 1, price: effectivePrice(Number(d.product.price), Number(d.product.discount || 0)) }]);
         const di = (d.variants || []).findIndex((v: ProductVariant) => v.is_default);
         setSelVariant(di >= 0 ? di : 0);
       })
       .catch(e => setErr(catalogError(e)))
       .finally(() => setLoading(false));
+  }, [id]);
+
+  useEffect(() => {
+    let live = true;
+    setReviews([]);
+    ShopAPI.getReviews(Number(id)).then(list => { if (live) setReviews(list); }).catch(() => {});
+    return () => { live = false; };
   }, [id]);
 
   // Une taille unique (sacs) est choisie d'office.
@@ -112,6 +123,7 @@ export default function ProductPage() {
 
   const handleOrder = () => {
     if (!item) return askSize();
+    track('InitiateCheckout', [item]);
     formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
@@ -124,6 +136,7 @@ export default function ProductPage() {
   const handleAdd = () => {
     if (!item) return askSize();
     if (!addToCart(item)) { setErr(tr('Vous avez atteint la quantité disponible dans cette taille', 'وصلت إلى أقصى كمية متوفرة من هذا المقاس')); return; }
+    track('AddToCart', [item]);
     setAdded(true); setErr('');
     setTimeout(() => setAdded(false), 1800);
   };
@@ -260,11 +273,13 @@ export default function ProductPage() {
             </button>
           </div>
         </div>
+        <Reviews list={reviews} className="mt-9 px-[23px] md:px-0 md:mt-4 md:col-span-2" />
         <RelatedProducts product={product} className="mt-9 px-[23px] md:px-0 md:mt-4 md:col-span-2" />
       </main>
       <JsonLd data={{
         '@type': 'Product', name: product.name, description: description || undefined, sku: String(product.id),
         image: variants.flatMap(v => v.images),
+        aggregateRating: reviews.length ? { '@type': 'AggregateRating', ratingValue: average(reviews), reviewCount: reviews.length } : undefined,
         offers: {
           '@type': 'Offer', url: `${window.location.origin}/product/${product.id}`, price: final, priceCurrency: 'DZD',
           availability: `https://schema.org/${variants.some(v => v.sizes.some(s => Number(s.stock) > 0)) ? 'InStock' : 'OutOfStock'}`,

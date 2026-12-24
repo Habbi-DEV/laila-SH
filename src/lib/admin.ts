@@ -102,6 +102,13 @@ const MESSAGES: [RegExp, string][] = [
   [/taille (.+?)\) est épuisé/, 'نفد المقاس $1.'],
   [/taille (.+?)\) : il n'en reste que (\d+)/, 'بقي $2 فقط من المقاس $1.'],
   [/taille (.+?)\) n'est plus disponible/, 'المقاس $1 لم يعد متوفرًا.'],
+  [/Montant de livraison offerte/, 'مبلغ التوصيل المجاني غير صحيح.'],
+  [/Pixel Facebook/, 'رقم Pixel فيسبوك غير صحيح. يتكون من أرقام فقط.'],
+  [/Pixel TikTok/, 'رقم Pixel تيك توك غير صحيح.'],
+  [/Code promo invalide/, 'اكتب الكود بالحروف اللاتينية والأرقام، من 3 إلى 20 رمزًا.'],
+  [/Pourcentage du code/, 'يجب أن تكون نسبة الكود بين 1 و70%.'],
+  [/Date du code/, 'تاريخ الكود غير صحيح.'],
+  [/Code promo en double/, 'هذا الكود مكرر.'],
   [/indiquer votre nom/, 'اكتب اسم الزبون.'],
   [/Numéro de téléphone/, 'رقم الهاتف غير صحيح. مثال: 0550 12 34 56'],
   [/sélectionner votre wilaya|Commune invalide|Wilaya invalide/, 'اختر الولاية والبلدية.'],
@@ -182,6 +189,10 @@ export function describeEvent(e: Row): string {
     case 'security.mfa_on': return tr('Validation en deux étapes activée', 'فُعّل التحقق بخطوتين');
     case 'security.mfa_off': return tr('Appareil de validation retiré', 'أُزيل جهاز من التحقق بخطوتين');
     case 'telegram.link': return tr(`Alertes Telegram activées : ${e.target}`, `فُعّلت تنبيهات Telegram: ${e.target}`);
+    case 'settings.update': return tr('Offres et suivi publicitaire modifiés', 'عُدِّلت العروض وتتبّع الإعلانات');
+    case 'review.show': return tr(`Avis publié : ${e.target}`, `نُشر رأي ${e.target}`);
+    case 'review.hide': return tr(`Avis masqué : ${e.target}`, `أُخفي رأي ${e.target}`);
+    case 'review.delete': return tr(`Avis supprimé : ${e.target}`, `حُذف رأي ${e.target}`);
     case 'telegram.off': return tr('Alertes Telegram coupées', 'أُوقفت تنبيهات Telegram');
     default: return e.action;
   }

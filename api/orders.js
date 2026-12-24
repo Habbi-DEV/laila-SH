@@ -6,6 +6,7 @@ import { buildTrustedItems, productsTotal } from './_utils/pricing.js';
 import { reserveStock, releaseStock, logStock } from './_utils/stock.js';
 import { TO_CONFIRM, createZrParcel, getZrLabel, checkZr, isFakeTracking } from './_utils/zrexpress.js';
 import { normalizePhone } from './_utils/phone.js';
+import { findPromo, readSettings, withPromo } from './_utils/settings.js';
 import { notifyOrder } from './_utils/telegram.js';
 
 const STATUSES = ['pending', 'confirmed', 'shipped', 'delivered', 'cancelled', 'returned'];
@@ -134,12 +135,23 @@ async function createOrder(req, admin = null) {
       throw new HttpError(429, 'Plusieurs commandes viennent d’être passées avec ce numéro. Réessayez dans une heure.');
     }
   }
-  // Le client paie le prix de livraison qu'il a vu, sinon on lui montre d'abord le nouveau.
-  if (b.shipping_price != null && Number(b.shipping_price) !== shipping.shipping_price) {
+  let items = await buildTrustedItems(b.items);
+  // Offres de la boutique en ligne. Une commande saisie à la main garde les prix affichés à l'administrateur.
+  if (!admin) {
+    let settings = null;
+    try { settings = await readSettings(); } catch (err) { console.error('settings', err); } // vendre passe avant les offres
+    if (b.promo) {
+      const promo = findPromo(settings || { promos: [] }, b.promo.code);
+      if (Number(b.promo.percent) !== promo.percent) throw new HttpError(409, 'Ce code promo a changé. Saisissez-le de nouveau.', { code: 'PROMO_INVALID' });
+      items = withPromo(items, promo);
+    }
+    if (settings?.free_from > 0 && productsTotal(items) >= settings.free_from) shipping.shipping_price = 0;
+  }
+  // Le client paie le prix de livraison qu'il a vu, sinon on lui montre d'abord le nouveau (sauf s'il devient gratuit).
+  if (b.shipping_price != null && shipping.shipping_price > 0 && Number(b.shipping_price) !== shipping.shipping_price) {
     throw new HttpError(409, 'Le prix de la livraison a changé. Vérifiez le total puis confirmez.', { code: 'SHIPPING_CHANGED' });
   }
 
-  const items = await buildTrustedItems(b.items);
   const moves = await reserveStock(items);
   let order = null;
   try {
@@ -273,9 +285,16 @@ async function trackOrder(req) {
   if (!order || normalizePhone(order.phone) !== phone) throw new HttpError(404, 'Aucune commande ne correspond à ces informations.');
 
   const [o] = await withDetails([order]);
+  let reviewed = [];
+  if (o.status === 'delivered') {
+    const r = await supabase.from('reviews').select('product_id').eq('order_id', o.id);
+    if (r.error) console.error('reviews', r.error);
+    else reviewed = r.data.map(x => x.product_id);
+  }
   return {
+    reviewed,
     id: o.id, status: o.status, created_at: o.created_at, total: Number(o.total), city: o.city,
-    items: (o.items || []).map(({ name, colorName, size, qty, price, image }) => ({ name, colorName, size, qty, price, image })),
+    items: (o.items || []).map(({ productId, name, colorName, size, qty, price, image }) => ({ productId, name, colorName, size, qty, price, image })),
     delivery_type: o.shipping?.delivery_type || null,
     shipping_price: Number(o.shipping?.shipping_price || 0),
     tracking_number: o.tracking_is_fake ? null : o.tracking_number,

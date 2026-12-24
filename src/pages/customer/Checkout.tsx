@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import OrderForm from '../../components/customer/OrderForm';
 import Page, { Empty } from '../../components/customer/Page';
 import { CartIcon } from '../../components/customer/ProductIcons';
 import { getCart, clearCart, updatePrices } from '../../lib/cart';
 import { useLang } from '../../lib/i18n';
+import { track } from '../../lib/pixel';
 import { sizeLabel } from '../../lib/sizes';
 import { usePageMeta } from '../../lib/usePageMeta';
 
@@ -12,6 +13,7 @@ export default function Checkout() {
   const { t } = useLang();
   usePageMeta(t('Commander', 'إتمام الطلب'));
   const [items, setItems] = useState(getCart);
+  useEffect(() => { const list = getCart(); if (list.length) track('InitiateCheckout', list); }, []);
   const total = items.reduce((s, i) => s + i.qty * i.price, 0);
 
   return (

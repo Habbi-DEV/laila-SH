@@ -9,7 +9,7 @@ import type {
   Commune,
   CartItem,
   TrackedOrder,
-  CustomerSummary, InventoryProduct, StockLog, AdminEvent, OrderDraft, Stats
+  Promo, ShopSettings, Review, AdminReview, ManagedSettings, CustomerSummary, InventoryProduct, StockLog, AdminEvent, OrderDraft, Stats
 } from './types'; 
 
 // ==========================================
@@ -195,6 +195,7 @@ export const OrdersAPI = {
     delivery_type: 'home' | 'desk';
     payment_method?: string;
     shipping_price?: number; // prix vu par le client
+    promo?: Promo;
   }) => api<{ id: number; phone: string; total: number }>('/api/orders?type=order', { method: 'POST', ...jbody(data) }),
 
   // Suivi client : numéro de commande + téléphone
@@ -218,6 +219,18 @@ export const OrdersAPI = {
 // ==========================================
 // 6. إحصائيات النظام (System API)
 // ==========================================
+
+export const ShopAPI = {
+  getSettings: (fresh = false) => (fresh ? api<ShopSettings>('/api/shop?type=settings&fresh=1') : catalog<ShopSettings>('/api/shop?type=settings')),
+  getReviews: (productId: number) => catalog<Review[]>(`/api/shop?type=reviews&product_id=${productId}`),
+  checkPromo: (code: string) => api<Promo>('/api/shop?type=promo', { method: 'POST', ...jbody({ code }) }),
+  addReview: (data: { order_id: number; phone: string; product_id: number; rating: number; name: string; text: string }) =>
+    api('/api/shop?type=review', { method: 'POST', ...jbody(data) }),
+  manage: () => api<{ settings: ManagedSettings; reviews: AdminReview[] }>('/api/shop?type=manage'),
+  saveSettings: (data: ManagedSettings) => api<ManagedSettings>('/api/shop?type=settings', { method: 'PUT', ...jbody(data) }),
+  showReview: (id: number, approved: boolean) => api('/api/shop?type=review', { method: 'PUT', ...jbody({ id, approved }) }),
+  deleteReview: (id: number) => api(`/api/shop?type=review&id=${id}`, { method: 'DELETE' }),
+};
 
 export const SystemAPI = {
   getStats: (days: number) => api<Stats>(`/api/system?type=stats&days=${days}`),

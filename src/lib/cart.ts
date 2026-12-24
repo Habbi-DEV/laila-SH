@@ -52,6 +52,9 @@ export function cartTotal(): number {
   return getCart().reduce((s, i) => s + i.qty * i.price, 0);
 }
 
+// Même arrondi que api/_utils/settings.js
+export const promoPrice = (price: number, percent: number) => Math.round(price * (100 - percent) / 100);
+
 export function effectivePrice(price: number, discount: number): number {
   return discount > 0 ? Math.round(price * (1 - discount / 100) * 100) / 100 : price;
 }

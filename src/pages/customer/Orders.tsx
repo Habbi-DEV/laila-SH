@@ -55,7 +55,7 @@ export default function Orders() {
         <h1 className="text-[24px] font-bold mb-5">{t('Mes commandes', 'طلباتي')}</h1>
         {loading ? <OrderListSkeleton count={2} /> : (
           <div className="space-y-3">
-            {orders.map(o => <OrderCard key={o.id} order={o} />)}
+            {orders.map(o => <OrderCard key={o.id} order={o} phone={getOrderRefs().find(r => r.id === o.id)?.phone} />)}
             {failed > 0 && <p className="text-[14px] text-rose">{t(`Certaines commandes n’ont pas pu être chargées (${failed}). Réessayez plus tard.`, `تعذّر تحميل بعض الطلبات (${failed}). حاول لاحقًا.`)}</p>}
           </div>
         )}
