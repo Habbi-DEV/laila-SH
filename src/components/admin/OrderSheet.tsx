@@ -163,7 +163,7 @@ export default function OrderSheet({ order: o, siblings, onClose, onEdit, refres
           </ul>
           <dl className="mt-3 pt-3 border-t border-bordergray space-y-1 text-[15px]">
             <div className="flex justify-between"><dt>{t('Produits', 'المنتجات')}</dt><dd><bdi>{da(itemsTotal(o.items))}</bdi></dd></div>
-            <div className="flex justify-between"><dt>{t('Livraison', 'التوصيل')}</dt><dd><bdi>{s ? da(Number(s.shipping_price)) : '—'}</bdi></dd></div>
+            {(o.items || []).some(i => i.promo) && <div className="flex justify-between"><dt>{t('Code promo (déjà déduit)', 'كود التخفيض (محسوب)')}</dt><dd><bdi>{o.items.find(i => i.promo)!.promo}</bdi></dd></div>}<div className="flex justify-between"><dt>{t('Livraison', 'التوصيل')}</dt><dd><bdi>{s ? da(Number(s.shipping_price)) : '—'}</bdi></dd></div>
             <div className="flex justify-between text-lg font-bold"><dt>{t('À encaisser', 'المبلغ عند الاستلام')}</dt><dd className="text-burgundy"><bdi>{da(Number(o.total))}</bdi></dd></div>
           </dl>
         </Block>

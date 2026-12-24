@@ -1,13 +1,16 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Banknote, Check, ChevronDown, Home, PhoneCall, Store } from 'lucide-react';
-import { ApiError, OrdersAPI, forgetCatalog } from '../../lib/api';
+import { ApiError, OrdersAPI, ShopAPI, forgetCatalog } from '../../lib/api';
+import { promoPrice } from '../../lib/cart';
 import { tr, useLang } from '../../lib/i18n';
 import { orderError } from '../../lib/orderError';
 import { saveOrderRef } from '../../lib/orders';
 import { normalizePhone } from '../../lib/phone';
+import { track } from '../../lib/pixel';
+import { useShop } from '../../lib/useShop';
 import { NEW_WILAYAS, WILAYA_AR } from '../../lib/wilayas';
-import type { CartItem, Commune, Wilaya } from '../../lib/types';
+import type { CartItem, Commune, Promo, Wilaya } from '../../lib/types';
 
 interface Props {
   items: CartItem[];
@@ -37,12 +40,22 @@ export default function OrderForm({ items, productsTotal, onNoItems, onDone, onR
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
   const [err, setErr] = useState('');
   const [loading, setLoading] = useState(false);
+  const [shop, setShop] = useShop();
+  const [code, setCode] = useState('');
+  const [promo, setPromo] = useState<Promo | null>(null);
+  const [promoErr, setPromoErr] = useState('');
+  const [checking, setChecking] = useState(false);
 
   // « 28 », ou « 28:Bou Saâda » pour une nouvelle wilaya rattachée à la 28.
   const [wilayaId, newName] = wilaya.split(':');
   const selected = wilayas.find(w => w.id === Number(wilayaId));
   const newWilaya = NEW_WILAYAS.find(n => n.fr === newName);
-  const shipping = selected ? Number(delivery === 'desk' ? selected.desk_shipping_price : selected.home_shipping_price) : null;
+  // Même calcul que le serveur : rabais article par article, puis livraison offerte sur ce qui reste.
+  const products = promo && items.length ? items.reduce((s, i) => s + i.qty * promoPrice(i.price, promo.percent), 0) : promo ? promoPrice(productsTotal, promo.percent) : productsTotal;
+  const freeFrom = shop?.free_from || 0;
+  const free = freeFrom > 0 && products >= freeFrom;
+  const fee = (w: Wilaya, type: 'home' | 'desk') => (free ? 0 : Number(type === 'desk' ? w.desk_shipping_price : w.home_shipping_price));
+  const shipping = selected ? fee(selected, delivery) : null;
 
   useEffect(() => {
     OrdersAPI.getWilayas().then(setWilayas)
@@ -63,6 +76,14 @@ export default function OrderForm({ items, productsTotal, onNoItems, onDone, onR
   }, [wilayaId]);
 
   const clear = (f: Field) => { setErrors(e => ({ ...e, [f]: undefined })); setErr(''); };
+
+  const applyPromo = async () => {
+    if (!code.trim() || checking) return;
+    setChecking(true); setPromoErr('');
+    try { setPromo(await ShopAPI.checkPromo(code)); setErr(''); }
+    catch (e) { setPromo(null); setPromoErr(e instanceof ApiError && e.data.code === 'PROMO_INVALID' ? tr('Ce code n’est pas valable.', 'هذا الكود غير صالح.') : orderError(e)); }
+    setChecking(false);
+  };
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -86,8 +107,9 @@ export default function OrderForm({ items, productsTotal, onNoItems, onDone, onR
         city: communes.find(c => c.id === Number(commune))?.name || '',
         commune_id: Number(commune), items,
         wilaya_id: Number(wilayaId), wilaya_name: selected!.name,
-        delivery_type: delivery, payment_method: 'cod', shipping_price: shipping!,
+        delivery_type: delivery, payment_method: 'cod', shipping_price: shipping!, promo: promo || undefined,
       });
+      track('Purchase', items.map(i => ({ ...i, price: promo ? promoPrice(i.price, promo.percent) : i.price })), order);
       forgetCatalog();
       saveOrderRef({ id: order.id, phone: tel! });
       onDone?.();
@@ -95,7 +117,8 @@ export default function OrderForm({ items, productsTotal, onNoItems, onDone, onR
     } catch (e) {
       forgetCatalog();
       const shippingChanged = e instanceof ApiError && e.data.code === 'SHIPPING_CHANGED';
-      if (shippingChanged) await OrdersAPI.getWilayas(true).then(setWilayas).catch(() => {});
+      if (shippingChanged) await Promise.all([OrdersAPI.getWilayas(true).then(setWilayas), ShopAPI.getSettings(true).then(setShop)]).catch(() => {});
+      else if (e instanceof ApiError && e.data.code === 'PROMO_INVALID') setPromo(null);
       else if (e instanceof ApiError && e.status === 409) onRefused?.(e.data.prices);
       setErr(orderError(e));
       setLoading(false);
@@ -169,7 +192,7 @@ export default function OrderForm({ items, productsTotal, onNoItems, onDone, onR
                 className={`tap p-3 rounded-[14px] border flex flex-col items-center gap-1 ${on ? 'border-2 border-burgundy bg-burgundy/10' : 'border-bordergray bg-white'}`}>
                 <Icon size={20} className={on ? 'text-burgundy' : 'text-ink/60'} />
                 <span className="text-sm font-medium">{label}</span>
-                {selected && <span className="text-sm text-ink/70">{da(Number(type === 'desk' ? selected.desk_shipping_price : selected.home_shipping_price))}</span>}
+                {selected && <span className="text-sm text-ink/70">{free ? t('Offerte', 'مجاني') : da(fee(selected, type))}</span>}
               </button>
             );
           })}
@@ -179,13 +202,27 @@ export default function OrderForm({ items, productsTotal, onNoItems, onDone, onR
       {delivery === 'home' && field('address', t('Quartier ou rue (facultatif)', 'الحي أو الشارع (اختياري)'),
         <input id="order-address" autoComplete="street-address" value={address} onChange={e => setAddress(e.target.value)} className={`${box} border-bordergray`} />)}
 
+      {(shop?.promo || promo) && (
+        <div>
+          <label htmlFor="order-promo" className="text-sm font-medium mb-1.5 block">{t('Code promo (facultatif)', 'كود التخفيض (اختياري)')}</label>
+          <div className="flex gap-2">
+            <input id="order-promo" dir="ltr" autoCapitalize="characters" autoComplete="off" maxLength={20} value={code} onChange={e => { setCode(e.target.value.toUpperCase()); setPromo(null); setPromoErr(''); }}
+              onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); applyPromo(); } }} className={`${box} flex-1 min-w-0 border-bordergray`} />
+            <button type="button" disabled={checking || !!promo} onClick={applyPromo} className="tap shrink-0 h-13 px-4 rounded-[14px] bg-white border border-burgundy text-burgundy text-[15px] font-semibold disabled:opacity-60">{promo ? <Check size={20} aria-label={t('Appliqué', 'مُفعّل')} /> : t('Appliquer', 'تطبيق')}</button>
+          </div>
+          {promoErr && <p role="alert" className="mt-1.5 text-sm text-rose">{promoErr}</p>}
+        </div>
+      )}
+
       <div className="border-t border-bordergray pt-3 space-y-1.5 text-sm">
         <div className="flex justify-between"><span>{t('Produits', 'المنتجات')}</span>{da(productsTotal)}</div>
-        <div className="flex justify-between"><span>{t('Livraison', 'التوصيل')}</span>{shipping === null ? <span className="text-ink/70">{t('Selon la wilaya', 'يظهر بعد اختيار الولاية')}</span> : da(shipping)}</div>
+        {promo && <div className="flex justify-between text-green-700"><span>{t('Rabais', 'التخفيض')} <bdi>{promo.code}</bdi> (<bdi>{promo.percent}%</bdi>)</span><bdi dir="ltr" className="whitespace-nowrap">−{(productsTotal - products).toFixed(0)} DA</bdi></div>}
+        <div className="flex justify-between"><span>{t('Livraison', 'التوصيل')}</span>{free ? <b className="text-green-700">{t('Offerte', 'مجاني')}</b> : shipping === null ? <span className="text-ink/70">{t('Selon la wilaya', 'يظهر بعد اختيار الولاية')}</span> : da(shipping)}</div>
         <div className="flex justify-between items-baseline pt-1 text-base font-semibold">
-          <span>{shipping === null ? t('Total hors livraison', 'المجموع دون التوصيل') : t('À payer à la livraison', 'المبلغ عند الاستلام')}</span>
-          <span className="text-xl text-burgundy">{da(productsTotal + (shipping ?? 0))}</span>
+          <span>{shipping === null && !free ? t('Total hors livraison', 'المجموع دون التوصيل') : t('À payer à la livraison', 'المبلغ عند الاستلام')}</span>
+          <span className="text-xl text-burgundy">{da(products + (shipping ?? 0))}</span>
         </div>
+        {freeFrom > 0 && !free && products > 0 && <p className="text-burgundy">{t(<>Plus que {da(freeFrom - products)} pour la livraison offerte.</>, <>أضف {da(freeFrom - products)} ليصبح التوصيل مجانيًا.</>)}</p>}
       </div>
 
       {err && <p role="alert" className="text-sm text-rose bg-white rounded-[14px] p-3">{err}</p>}

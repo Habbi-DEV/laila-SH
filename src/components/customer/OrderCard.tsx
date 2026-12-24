@@ -1,6 +1,7 @@
 import { useLang } from '../../lib/i18n';
 import { sizeLabel } from '../../lib/sizes';
 import type { TrackedOrder } from '../../lib/types';
+import ReviewForm from './ReviewForm';
 
 const status: Record<string, { fr: string; ar: string; color: string }> = {
   pending: { fr: 'Nous allons vous appeler', ar: 'في انتظار اتصالنا', color: 'bg-gold/20 text-ink' },
@@ -12,9 +13,10 @@ const status: Record<string, { fr: string; ar: string; color: string }> = {
   merged: { fr: 'Regroupée', ar: 'جُمع مع طلب آخر', color: 'bg-ink/10 text-ink/60' },
 };
 
-export default function OrderCard({ order: o }: { order: TrackedOrder }) {
+export default function OrderCard({ order: o, phone }: { order: TrackedOrder; phone?: string }) {
   const { t, lang, dir } = useLang();
   const s = status[o.status] || status.pending;
+  const toReview = o.status === 'delivered' && phone ? [...new Map(o.items.filter(i => i.productId && !o.reviewed?.includes(i.productId)).map(i => [i.productId, i])).values()] : [];
   return (
     <article dir={dir} lang={lang} className="bg-lavender rounded-[22px] p-4">
       <div className="flex flex-wrap justify-between items-start gap-x-3 gap-y-2">
@@ -42,6 +44,7 @@ export default function OrderCard({ order: o }: { order: TrackedOrder }) {
       <div className="flex justify-between font-bold text-[16px]">
         <span>{t('À payer à la livraison', 'المبلغ عند الاستلام')}</span><span dir="ltr" className="text-burgundy">{o.total.toFixed(0)} DA</span>
       </div>
+      {toReview.map(i => <ReviewForm key={i.productId} orderId={o.id} phone={phone!} productId={i.productId} product={i.name} />)}
       {o.tracking_number && (
         <p className="mt-3 text-[13px] text-[#444]">{t('Suivi ZR Express :', 'رقم التتبع لدى ZR Express:')} <span className="font-mono font-medium text-ink select-all">{o.tracking_number}</span></p>
       )}

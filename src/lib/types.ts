@@ -51,6 +51,7 @@ export interface CartItem {
   qty: number;
   price: number;
   image: string;
+  promo?: string; // code appliqué au prix (commandes)
   maxQty?: number; // stock connu au moment de l'ajout
 }
 
@@ -117,16 +118,24 @@ export interface TrackedOrder {
   created_at: string;
   total: number;
   city: string;
-  items: Pick<CartItem, 'name' | 'colorName' | 'size' | 'qty' | 'price' | 'image'>[];
+  reviewed?: number[]; // produits déjà notés
+  items: Pick<CartItem, 'productId' | 'name' | 'colorName' | 'size' | 'qty' | 'price' | 'image'>[];
   delivery_type: 'home' | 'desk' | null;
   shipping_price: number;
   tracking_number: string | null;
 }
 
+export interface Promo { code: string; percent: number }
+export interface ShopSettings { free_from: number; meta_pixel: string; tiktok_pixel: string; promo: boolean }
+export interface Review { id: number; name: string; rating: number; text: string; created_at: string }
+
 export const SHOE_SIZES = ['36', '37', '38', '39', '40', '41'];
 export const BAG_SIZES = ['Unique'];
 
 // --- Administration ---
+
+export interface ManagedSettings { free_from: number; meta_pixel: string; tiktok_pixel: string; promos: (Promo & { until: string })[] }
+export interface AdminReview extends Review { product_id: number; order_id: number; approved: boolean; product_name: string }
 
 export interface OrderDraft {
   customer_name: string;

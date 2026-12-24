@@ -168,7 +168,7 @@ function Editor({ id, from }: { id: number; from: number }) {
             <div className="space-y-4 min-w-0">
               <Card className="space-y-4">
                 <Field label={t('Nom', 'الاسم')}><input value={name} maxLength={150} onChange={e => setName(e.target.value)} className={inputLook} /></Field>
-                <Field label={t('Description', 'الوصف')} hint={t('Matière, hauteur du talon, conseil de taille : ce que la cliente demande avant d’acheter.', 'الخامة وارتفاع الكعب ونصيحة المقاس: ما تسأل عنه الزبونة قبل الشراء.')}>
+                <Field label={t('Description', 'الوصف')} hint={t('Matière, hauteur du talon, conseil de taille : ce que la cliente demande avant d’acheter. Pour les deux langues : le texte arabe, une ligne vide, puis le texte français.', 'الخامة وارتفاع الكعب ونصيحة المقاس: ما تسأل عنه الزبونة قبل الشراء. للغتين: النص العربي، ثم سطر فارغ، ثم النص الفرنسي.')}>
                   <textarea rows={4} maxLength={5000} value={description} onChange={e => setDescription(e.target.value)} className={`${inputLook} h-auto! py-3`} />
                 </Field>
               </Card>

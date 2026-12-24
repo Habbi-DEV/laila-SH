@@ -71,6 +71,6 @@ export function seed() {
       { id: 12, product_id: 2, color_name: 'Noir', color_hex: '#000', color_type: 'primary', is_default: true, images: [], sizes: [{ size: 'Unique', stock: 5 }] },
       { id: 13, product_id: 3, color_name: 'Rose', color_hex: '#d88', color_type: 'primary', is_default: true, images: ['/images/bag-rose.jpg'], sizes: [{ size: 'Unique', stock: 2 }] },
     ],
-    customers: [], orders: [], order_shipping: [], order_tracking: [], order_merges: [], stock_logs: [], admin_events: [],
+    customers: [], orders: [], order_shipping: [], order_tracking: [], order_merges: [], stock_logs: [], admin_events: [], shop_settings: [], reviews: [],
   });
 }
