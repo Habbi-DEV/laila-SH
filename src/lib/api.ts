@@ -60,6 +60,7 @@ export async function api<T = any>(path: string, opts?: RequestInit): Promise<T>
   }
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
+    if (data?.code === 'MFA_REQUIRED') window.dispatchEvent(new Event('mfa-required')); // voir AdminRoute
     throw new ApiError(res.status, data?.error || `Une erreur est survenue (${res.status}). Veuillez réessayer.`, data);
   }
   return res.json();

@@ -1,213 +1,150 @@
-import { useEffect, useState } from 'react';
-import { motion } from 'framer-motion';
-import { Package, Save, RotateCcw, TrendingUp, X } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { Minus, Package, Plus } from 'lucide-react';
 import AdminShell from '../../components/admin/AdminShell';
+import { Btn, Card, Chips, Empty, Notice, PageHead, SearchBox, type Msg } from '../../components/admin/ui';
 import Spinner from '../../components/customer/Spinner';
-import { ProductsAPI } from '../../lib/api';
+import { ApiError, ProductsAPI } from '../../lib/api';
+import { adminError, dateTime, num } from '../../lib/admin';
+import { categoryAr, useLang } from '../../lib/i18n';
+import { sizeLabel } from '../../lib/sizes';
 import supabase from '../../lib/supabase';
+import type { InventoryProduct, SizeStock, StockLog } from '../../lib/types';
 
-interface InventoryVariant {
-  id: number;
-  color_name: string;
-  color_hex: string;
-  sizes: { size: string; stock: number }[];
-  images: string[];
-}
+type Show = 'all' | 'low' | 'out';
+type Variant = InventoryProduct['variants'][number];
+interface Edit { size: string; value: number; was: number }
+const LOW = 2;
+const sum = (sizes: SizeStock[]) => sizes.reduce((s, x) => s + Number(x.stock || 0), 0);
+const total = (p: InventoryProduct) => p.variants.reduce((s, v) => s + sum(v.sizes), 0);
+const some = (p: InventoryProduct, test: (n: number) => boolean) => p.variants.some(v => v.sizes.some(s => test(Number(s.stock))));
 
-interface InventoryProduct {
-  id: number;
-  name: string;
-  category_name: string;
-  cover_image: string;
-  variants: InventoryVariant[];
-}
-
-interface StockLog {
-  id: number;
-  product_name: string;
-  color_name: string;
-  size: string;
-  old_stock: number;
-  new_stock: number;
-  change_type: string;
-  created_at: string;
-}
+const REASONS: Record<string, [string, string]> = {
+  manual: ['Correction', 'تعديل يدوي'], sale: ['Vente', 'بيع'], edit: ['Commande modifiée', 'تعديل طلب'], cancel: ['Commande annulée', 'إلغاء طلب'], return: ['Retour', 'مُرجع'],
+};
 
 export default function AdminInventory() {
-  const [products, setProducts] = useState<InventoryProduct[]>([]);
+  const { t } = useLang();
+  const [params] = useSearchParams();
+  const [products, setProducts] = useState<InventoryProduct[] | null>(null);
   const [logs, setLogs] = useState<StockLog[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [err, setErr] = useState('');
-  const [editing, setEditing] = useState<Record<string, string>>({});
-  const [saving, setSaving] = useState<string | null>(null);
+  const [q, setQ] = useState(params.get('q') || '');
+  const [show, setShow] = useState<Show>(['low', 'out'].includes(params.get('show') || '') ? params.get('show') as Show : 'all');
+  const [edits, setEdits] = useState<Record<number, Edit[]>>({});
+  const [busy, setBusy] = useState(0);
+  const [msg, setMsg] = useState<Msg>(null);
 
-  const refresh = (showSpinner = true) => {
-    if (showSpinner) setLoading(true);
-    ProductsAPI.getInventory().then((data: { products: InventoryProduct[]; logs: StockLog[] }) => {
-      setProducts(data.products);
-      setLogs(data.logs);
-    }).catch(e => setErr(e.message)).finally(() => setLoading(false));
-  };
-  useEffect(() => { refresh(); }, []);
+  const refresh = useCallback(() => ProductsAPI.getInventory().then(d => { setProducts(d.products); setLogs(d.logs); }).catch(e => setMsg({ ok: false, text: adminError(e) })), []);
+  useEffect(() => { refresh(); }, [refresh]);
 
-  // Realtime Supabase — le stock (et le journal d'activité) se met à jour tout seul dès qu'une
-  // variante change (vente, retour, ajustement manuel ailleurs), sans refresh manuel ni écraser
-  // une case en cours de modification (elle reste affichée depuis l'état `editing`).
+  // Temps réel : une vente met les chiffres à jour ; les cases en cours de saisie ne bougent pas.
   useEffect(() => {
-    const channel = supabase
-      .channel('admin-inventory-realtime')
-      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'product_variants' }, () => {
-        refresh(false);
-      })
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'stock_logs' }, () => {
-        refresh(false);
-      })
+    let timer = 0;
+    const later = () => { clearTimeout(timer); timer = window.setTimeout(refresh, 400); };
+    const channel = supabase.channel('admin-inventory-realtime')
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'product_variants' }, later)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'stock_logs' }, later)
       .subscribe();
+    return () => { clearTimeout(timer); supabase.removeChannel(channel); };
+  }, [refresh]);
 
-    return () => { supabase.removeChannel(channel); };
-  }, []);
-
-  const onEdit = (variantId: number, size: string, currentStock: number) => {
-    setEditing(e => ({ ...e, [`${variantId}-${size}`]: String(currentStock) }));
-  };
-
-  const saveStock = async (variantId: number, size: string) => {
-    const key = `${variantId}-${size}`;
-    const val = editing[key];
-    if (val === undefined) return;
-    setSaving(key);
-    try {
-      await ProductsAPI.updateStock(variantId, size, Number(val));
-      setEditing(e => { const n = { ...e }; delete n[key]; return n; });
-      refresh();
-    } catch (e: any) { setErr(e.message); }
-    setSaving(null);
-  };
-
-  const saveAllForVariant = async (v: InventoryVariant) => {
-    const keys = Object.keys(editing).filter(k => k.startsWith(`${v.id}-`));
-    for (const k of keys) {
-      const [, size] = k.split('-');
-      await saveStock(v.id, size);
-    }
-  };
-
-  const cancelVariant = (v: InventoryVariant) => {
-    setEditing(e => {
-      const n = { ...e };
-      Object.keys(n).filter(k => k.startsWith(`${v.id}-`)).forEach(k => delete n[k]);
-      return n;
+  const change = (v: Variant, s: SizeStock, value: number) => {
+    const stock = Number(s.stock);
+    const next = Math.min(99999, Math.max(0, Math.floor(value) || 0));
+    setEdits(all => {
+      const old = (all[v.id] || []).find(e => e.size === s.size);
+      const rest = (all[v.id] || []).filter(e => e.size !== s.size);
+      const was = old?.was ?? stock;
+      return { ...all, [v.id]: next === was ? rest : [...rest, { size: s.size, value: next, was }] };
     });
   };
+  const reset = (v: Variant) => setEdits(all => ({ ...all, [v.id]: [] }));
 
-  const totalStock = (v: InventoryVariant) => v.sizes.reduce((s, x) => s + Number(x.stock || 0), 0);
-  const lowStock = (v: InventoryVariant) => v.sizes.some(s => Number(s.stock) <= 2 && Number(s.stock) > 0);
-  const outStock = (v: InventoryVariant) => v.sizes.every(s => Number(s.stock) <= 0);
-  const hasEdits = (v: InventoryVariant) => Object.keys(editing).some(k => k.startsWith(`${v.id}-`));
+  const save = async (p: InventoryProduct, v: Variant) => {
+    setBusy(v.id); setMsg(null);
+    const left = [...edits[v.id]];
+    try {
+      while (left.length) {
+        await ProductsAPI.updateStock(v.id, left[0].size, left[0].value, left[0].was);
+        left.shift();
+      }
+      setMsg({ ok: true, text: t(`Stock de « ${p.name} » enregistré.`, `حُفظ مخزون «${p.name}».`) });
+    } catch (e) {
+      setMsg({ ok: false, text: `${p.name}، ${sizeLabel(left[0].size, t)} : ${adminError(e)}` });
+      if (e instanceof ApiError && e.data.code === 'STOCK_CHANGED') left.shift(); // la case reprend la vraie valeur
+    }
+    setEdits(all => ({ ...all, [v.id]: left }));
+    await refresh();
+    setBusy(0);
+  };
+
+  const tests: Record<Show, (p: InventoryProduct) => boolean> = { all: () => true, low: p => some(p, n => n > 0 && n <= LOW), out: p => some(p, n => n <= 0) };
+  const found = (products || []).filter(p => p.name.toLowerCase().includes(q.trim().toLowerCase()));
+  const list = found.filter(tests[show]);
 
   return (
-    <AdminShell title="Inventaire">
-      <h1 className="font-serif text-2xl mb-1">Inventaire</h1>
-      <p className="text-xs text-ink/50 mb-4">Gérez les stocks par variante et taille</p>
-
-      {loading ? <Spinner className="py-20" /> : err ? <p className="text-rose text-sm text-center py-20">{err}</p> : (
-        <>
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-            {products.map((p, pi) => (
-              <motion.div key={p.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(pi, 10) * 0.05 }}
-                className="bg-white rounded-2xl p-4 shadow-soft">
-                <div className="flex items-center gap-3 mb-3">
-                  <div className="w-12 h-12 rounded-xl overflow-hidden bg-softgray shrink-0">
-                    {p.cover_image ? <img src={p.cover_image} className="w-full h-full object-cover" /> : <Package size={20} className="m-auto mt-3.5 text-ink/20" />}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="font-serif text-sm truncate">{p.name}</p>
-                    <p className="text-[10px] text-ink/40">{p.category_name}</p>
-                  </div>
-                </div>
-
-                {p.variants.map(v => {
-                  const isOut = outStock(v);
-                  const isLow = lowStock(v);
-                  return (
-                    <div key={v.id} className="border-t border-bordergray pt-3 mt-2 first:border-0 first:mt-0 first:pt-0">
-                      <div className="flex items-center justify-between mb-2">
-                        <div className="flex items-center gap-2">
-                          <span className="w-4 h-4 rounded-full ring-1 ring-bordergray" style={{ background: v.color_hex }} />
-                          <span className="text-xs font-medium">{v.color_name}</span>
-                        </div>
-                        <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${isOut ? 'bg-rose/15 text-rose' : isLow ? 'bg-gold/20 text-gold' : 'bg-green-100 text-green-700'}`}>
-                          {totalStock(v)} en stock
-                        </span>
-                      </div>
-
-                      <div className={`grid gap-1.5 ${v.sizes.length > 4 ? 'grid-cols-6' : 'grid-cols-3'}`}>
-                        {v.sizes.map(s => {
-                          const key = `${v.id}-${s.size}`;
-                          const isEditing = key in editing;
-                          const val = editing[key];
-                          const low = Number(s.stock) <= 2;
-                          return (
-                            <div key={s.size} className="rounded-lg border border-bordergray overflow-hidden">
-                              <div className="bg-softgray text-center text-[9px] py-0.5 font-medium text-ink/60">{s.size}</div>
-                              {isEditing ? (
-                                <input type="number" min="0" value={val} onChange={e => setEditing(ed => ({ ...ed, [key]: e.target.value }))}
-                                  className="w-full h-8 text-center text-sm bg-white outline-none focus:bg-burgundy/5" autoFocus />
-                              ) : (
-                                <button onClick={() => onEdit(v.id, s.size, s.stock)}
-                                  className={`w-full h-8 text-sm font-medium tap ${low ? 'text-rose' : 'text-ink'}`}>
-                                  {s.stock}
-                                </button>
-                              )}
-                            </div>
-                          );
-                        })}
-                      </div>
-
-                      {hasEdits(v) && (
-                        <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} className="flex gap-2 mt-2">
-                          <button onClick={() => saveAllForVariant(v)} disabled={saving !== null}
-                            className="tap flex-1 h-8 rounded-lg bg-burgundy text-white text-xs font-medium flex items-center justify-center gap-1.5 disabled:opacity-50">
-                            {saving && saving.startsWith(`${v.id}-`) ? <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" /> : <><Save size={13} /> Enregistrer</>}
-                          </button>
-                          <button onClick={() => cancelVariant(v)} className="tap h-8 px-3 rounded-lg border border-bordergray text-ink/60 text-xs flex items-center gap-1"><X size={13} /> Annuler</button>
-                        </motion.div>
-                      )}
-                    </div>
-                  );
-                })}
-              </motion.div>
-            ))}
-          </div>
-
-          {/* Stock activity log */}
-          {logs.length > 0 && (
-            <div className="mt-6">
-              <h2 className="font-serif text-lg mb-3 flex items-center gap-2"><RotateCcw size={16} className="text-rose" /> Activité stock</h2>
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-2">
-                {logs.map(log => (
-                  <div key={log.id} className="bg-white rounded-xl p-3 shadow-soft flex items-center gap-3">
-                    <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${log.change_type === 'return' ? 'bg-rose/15 text-rose' : 'bg-burgundy/10 text-burgundy'}`}>
-                      {log.change_type === 'return' ? <RotateCcw size={14} /> : <TrendingUp size={14} />}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-xs font-medium truncate">{log.product_name} · {log.color_name} · T.{log.size}</p>
-                      <p className="text-[10px] text-ink/50">
-                        {log.change_type === 'return' ? <span className="text-rose">↩ Retour auto (+stock)</span> : 'Ajustement manuel'} · {' '}
-                        {new Date(log.created_at).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
-                      </p>
-                    </div>
-                    <div className="text-right shrink-0">
-                      <span className="text-[10px] text-ink/40">{log.old_stock}</span>
-                      <span className="text-[10px] text-ink/40 mx-1">→</span>
-                      <span className={`text-xs font-semibold ${log.new_stock > log.old_stock ? 'text-green-600' : 'text-rose'}`}>{log.new_stock}</span>
-                    </div>
-                  </div>
-                ))}
+    <AdminShell title={t('Stock', 'المخزون')}>
+      <PageHead title={t('Stock', 'المخزون')} text={products && t(`${num(products.reduce((s, p) => s + total(p), 0))} pièces en tout`, `المجموع: ${num(products.reduce((s, p) => s + total(p), 0))} قطعة`)} />
+      <div className="space-y-3 mb-4">
+        <SearchBox value={q} onChange={setQ} label={t('Chercher un produit', 'ابحث عن منتج')} />
+        <Chips label={t('Filtrer', 'تصفية')} value={show} onChange={setShow} options={[
+          { id: 'all', label: t('Tous', 'الكل'), count: found.length },
+          { id: 'low', label: t('Taille presque finie', 'مقاس يوشك أن ينفد'), count: found.filter(tests.low).length },
+          { id: 'out', label: t('Taille épuisée', 'مقاس نفد'), count: found.filter(tests.out).length },
+        ]} />
+      </div>
+      <Notice msg={msg} onClose={() => setMsg(null)} className="mb-4 sticky top-18 lg:top-4 z-20 shadow-lift" />
+      {!products ? !msg && <Spinner className="py-20" /> : !list.length ? <Empty>{t('Aucun produit ici', 'لا يوجد منتج هنا')}</Empty> : (
+        <div className="grid gap-4 xl:grid-cols-2 items-start">
+          {list.map(p => (
+            <Card key={p.id}>
+              <div className="flex items-center gap-3">
+                <span className="w-14 h-14 shrink-0 rounded-[14px] overflow-hidden bg-lavender flex items-center justify-center text-burgundy/40">{p.cover_image ? <img src={p.cover_image} alt="" loading="lazy" className="w-full h-full object-cover" /> : <Package size={20} />}</span>
+                <div className="flex-1 min-w-0"><h2 className="text-base truncate"><bdi>{p.name}</bdi></h2><p className="text-sm text-ink/70">{t(p.category_name || '', categoryAr(p.category_name || ''))}{p.status === 'draft' && ` · ${t('Masqué', 'مخفي')}`}</p></div>
+                <b className={total(p) ? '' : 'text-rose'}>{total(p) ? t(`${total(p)} pièces`, `${total(p)} قطعة`) : t('Épuisé', 'نفد')}</b>
               </div>
-            </div>
-          )}
-        </>
+              {p.variants.map(v => {
+                const mine = edits[v.id] || [];
+                return (
+                  <div key={v.id} className="mt-4 pt-4 border-t border-bordergray">
+                    <p className="flex items-center gap-2 mb-2.5 text-sm font-semibold"><span className="w-5 h-5 rounded-full ring-1 ring-ink/15" style={{ background: v.color_hex }} /><bdi className="flex-1">{v.color_name}</bdi><span className="font-normal text-ink/70">{sum(v.sizes)}</span></p>
+                    <ul className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                      {v.sizes.map(s => {
+                        const edit = mine.find(e => e.size === s.size);
+                        const value = edit?.value ?? Number(s.stock);
+                        const label = sizeLabel(s.size, t);
+                        return (
+                          <li key={s.size} className={`rounded-[14px] border p-1.5 ${edit ? 'border-burgundy bg-burgundy/5' : value <= 0 ? 'border-rose/40 bg-rose/5' : value <= LOW ? 'border-[#E5B94E] bg-[#FFF9EA]' : 'border-bordergray'}`}>
+                            <p className="text-center text-[13px] font-medium text-ink/75">{label}{edit && <span className="text-burgundy"> · {t('avant', 'كان')} {edit.was}</span>}</p>
+                            <div dir="ltr" className="flex items-center">
+                              <button type="button" aria-label={t(`Moins, ${label}`, `إنقاص ${label}`)} disabled={value <= 0} onClick={() => change(v, s, value - 1)} className="tap w-10 h-10 shrink-0 flex items-center justify-center rounded-full disabled:opacity-30"><Minus size={16} /></button>
+                              <input aria-label={t(`Stock, ${label}`, `المخزون، ${label}`)} inputMode="numeric" value={value} onChange={e => change(v, s, Number(e.target.value.replace(/\D/g, '')))} onFocus={e => e.target.select()} className="w-full min-w-0 h-10 text-center text-lg font-bold bg-transparent rounded-lg" />
+                              <button type="button" aria-label={t(`Plus, ${label}`, `زيادة ${label}`)} onClick={() => change(v, s, value + 1)} className="tap w-10 h-10 shrink-0 flex items-center justify-center rounded-full"><Plus size={16} /></button>
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                    {mine.length > 0 && <div className="flex gap-2 mt-3"><Btn small tone="main" busy={busy === v.id} disabled={!!busy} onClick={() => save(p, v)} className="flex-1">{t('Enregistrer', 'حفظ')}</Btn><Btn small disabled={!!busy} onClick={() => reset(v)}>{t('Annuler', 'إلغاء')}</Btn></div>}
+                  </div>
+                );
+              })}
+            </Card>
+          ))}
+        </div>
+      )}
+      {logs.length > 0 && (
+        <Card className="mt-6">
+          <h2 className="text-lg mb-2">{t('Derniers mouvements', 'آخر حركات المخزون')}</h2>
+          <ul className="divide-y divide-bordergray">
+            {logs.map(l => (
+              <li key={l.id} className="py-3 flex items-center gap-3 text-[15px]">
+                <span className="flex-1 min-w-0"><span className="block truncate font-medium"><bdi>{l.product_name}</bdi> · <bdi>{l.color_name}</bdi> · <bdi>{sizeLabel(l.size, t)}</bdi></span><span className="text-sm text-ink/70">{REASONS[l.change_type] ? t(...REASONS[l.change_type]) : l.change_type} · {dateTime(l.created_at)}</span></span>
+                <span dir="ltr" className="whitespace-nowrap">{l.old_stock} → <b className={l.new_stock > l.old_stock ? 'text-[#17663A]' : 'text-rose'}>{l.new_stock}</b></span>
+              </li>
+            ))}
+          </ul>
+        </Card>
       )}
     </AdminShell>
   );

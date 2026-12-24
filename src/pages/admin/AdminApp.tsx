@@ -10,6 +10,8 @@ import AdminAddProduct from './AddProduct';
 import AdminOrders from './Orders';
 import AdminInventory from './Inventory';
 import AdminAccount from './Account';
+import AdminCustomers from './Customers';
+import AdminDelivery from './Delivery';
 import ResetPassword from './ResetPassword';
 
 export default function AdminApp() {
@@ -26,6 +28,8 @@ export default function AdminApp() {
         <Route path="products/:id/edit" element={<AdminRoute><AdminAddProduct /></AdminRoute>} />
         <Route path="orders" element={<AdminRoute><AdminOrders /></AdminRoute>} />
         <Route path="inventory" element={<AdminRoute><AdminInventory /></AdminRoute>} />
+        <Route path="customers" element={<AdminRoute><AdminCustomers /></AdminRoute>} />
+        <Route path="delivery" element={<AdminRoute><AdminDelivery /></AdminRoute>} />
         <Route path="*" element={<NotFound />} />
       </Routes>
     </AuthProvider></MotionConfig>

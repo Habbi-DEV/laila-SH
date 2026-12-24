@@ -102,12 +102,15 @@ export default async function handler(req, res) {
         await requireAdmin(req);
         cachePublic();
 
-        const { data: categories } = await supabase.from('categories').select('*');
-        const catMap = new Map((categories || []).map(c => [c.id, c.name]));
-
-        const { data: products } = await supabase.from('products').select('*').order('name', { ascending: true });
-        const { data: variants } = await supabase.from('product_variants').select('*').order('product_id', { ascending: true });
-        const { data: logs } = await supabase.from('stock_logs').select('*').order('created_at', { ascending: false }).limit(40);
+        // Une lecture ratée doit se voir, pas s'afficher comme un stock vide.
+        const read = async q => { const { data, error } = await q; if (error) throw error; return data; };
+        const [categories, products, variants, logs] = await Promise.all([
+          read(supabase.from('categories').select('*')),
+          read(supabase.from('products').select('*').order('name', { ascending: true })),
+          read(supabase.from('product_variants').select('*').order('product_id', { ascending: true })),
+          read(supabase.from('stock_logs').select('*').order('created_at', { ascending: false }).limit(40)),
+        ]);
+        const catMap = new Map(categories.map(c => [c.id, c.name]));
 
         const variantsByProduct = new Map();
         for (const v of variants || []) {

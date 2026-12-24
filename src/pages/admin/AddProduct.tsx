@@ -1,365 +1,230 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
-import { ChevronLeft, Plus, Trash2, Star, ImagePlus, X, Check, Eye } from 'lucide-react';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { ImagePlus, Plus, Star, Trash2, X } from 'lucide-react';
 import AdminShell from '../../components/admin/AdminShell';
+import { Btn, Card, Field, IconBtn, inputLook, Notice, PageHead, type Msg } from '../../components/admin/ui';
 import Spinner from '../../components/customer/Spinner';
 import { ProductsAPI, UploadAPI } from '../../lib/api';
-import { compressImage } from '../../lib/compressImage';
+import { adminError, da } from '../../lib/admin';
 import { effectivePrice } from '../../lib/cart';
-import { SHOE_SIZES, BAG_SIZES } from '../../lib/types';
-import type { Category, ProductVariant } from '../../lib/types';
+import { compressImage } from '../../lib/compressImage';
+import { categoryAr, useLang } from '../../lib/i18n';
+import { sizeLabel } from '../../lib/sizes';
+import { BAG_SIZES, SHOE_SIZES, type Category, type ProductVariant } from '../../lib/types';
 
-interface VState {
-  id?: number;
-  color_name: string;
-  color_hex: string;
-  color_type: 'primary' | 'other';
-  is_default: boolean;
-  images: string[];
-  sizes: { size: string; stock: number }[];
-}
+// `was` : stock affiché à l'ouverture. Le serveur n'applique que la différence, pour ne pas
+// recréer les paires vendues pendant que la page était ouverte.
+interface SizeState { size: string; stock: number; was?: number }
+interface VState { key: number; id?: number; color_name: string; color_hex: string; is_default: boolean; images: string[]; sizes: SizeState[] }
 
-const blankVariant = (sizes: string[]): VState => ({
-  color_name: '', color_hex: '#8B1E3F', color_type: 'primary', is_default: false,
-  images: [], sizes: sizes.map(s => ({ size: s, stock: 0 })),
-});
+let nextKey = 1;
+const blank = (sizes: string[], first: boolean): VState => ({ key: nextKey++, color_name: '', color_hex: '#8B1E3F', is_default: first, images: [], sizes: sizes.map(size => ({ size, stock: 0 })) });
+const sizesOf = (c?: Pick<Category, 'slug' | 'name'>) => (c && (c.slug === 'sacs' || /sac/i.test(c.name || c.slug || '')) ? BAG_SIZES : SHOE_SIZES);
+const total = (v: VState) => v.sizes.reduce((s, x) => s + x.stock, 0);
 
 export default function AdminAddProduct() {
   const { id } = useParams();
-  const navigate = useNavigate();
-  const isEdit = !!id;
-  const createdId = useRef(0);
-  const fileRefs = useRef<Record<number, HTMLInputElement | null>>({});
+  const [params] = useSearchParams();
+  return <Editor key={id || `new-${params.get('from') || ''}`} id={Number(id) || 0} from={Number(params.get('from')) || 0} />;
+}
 
+function Editor({ id, from }: { id: number; from: number }) {
+  const { t } = useLang();
+  const navigate = useNavigate();
+  const createdId = useRef(0);
   const [categories, setCategories] = useState<Category[]>([]);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
-  const [categoryId, setCategoryId] = useState<number | ''>('');
+  const [categoryId, setCategoryId] = useState(0);
   const [price, setPrice] = useState('');
   const [discount, setDiscount] = useState('');
-  const [status, setStatus] = useState<'active' | 'draft'>('active');
+  const [active, setActive] = useState(true);
   const [featured, setFeatured] = useState(false);
   const [variants, setVariants] = useState<VState[]>([]);
-  const [loading, setLoading] = useState(isEdit);
+  const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [saving, setSaving] = useState(false);
-  const [uploading, setUploading] = useState(false);
-  const [err, setErr] = useState('');
-  const [previewColor, setPreviewColor] = useState(0);
+  const [uploading, setUploading] = useState(0);
+  const [msg, setMsg] = useState<Msg>(null);
 
   useEffect(() => {
-    ProductsAPI.getCategories().then((cats: Category[]) => {
+    let stale = false;
+    Promise.all([ProductsAPI.getCategories(), id || from ? ProductsAPI.getProductById(id || from) : null]).then(([cats, d]) => {
+      if (stale) return;
       setCategories(cats);
-      if (!isEdit && cats.length) {
-        setCategoryId(cats[0].id);
-        setVariants([blankVariant(sizeSetFor(cats[0].slug))]);
-      }
-    });
-    if (isEdit) {
-      ProductsAPI.getProductById(id!).then(d => {
-        setName(d.product.name);
-        setDescription(d.product.description || '');
-        setCategoryId(d.product.category_id);
-        setPrice(String(d.product.price));
-        setDiscount(String(d.product.discount || ''));
-        setStatus(d.product.status);
-        setFeatured(!!d.product.featured);
-        const vs: VState[] = (d.variants || []).map((v: ProductVariant) => ({
-          id: v.id, color_name: v.color_name, color_hex: v.color_hex,
-          color_type: v.color_type, is_default: v.is_default,
-          images: v.images || [], sizes: v.sizes || [],
+      if (d) {
+        const p = d.product;
+        // Copie : mêmes infos et photos, sans stock ni couleur liée à l'original, et masquée.
+        setName(id ? p.name : t(`${p.name} (copie)`, `${p.name} (نسخة)`));
+        setDescription(p.description || '');
+        setCategoryId(p.category_id);
+        setPrice(String(Number(p.price)));
+        setDiscount(Number(p.discount) ? String(Number(p.discount)) : '');
+        setActive(id ? p.status === 'active' : false);
+        setFeatured(id ? !!p.featured : false);
+        const list: VState[] = d.variants.map((v: ProductVariant) => ({
+          key: nextKey++, id: id ? v.id : undefined, color_name: v.color_name, color_hex: v.color_hex, is_default: v.is_default, images: v.images || [],
+          sizes: (v.sizes || []).map(s => (id ? { size: s.size, stock: Number(s.stock), was: Number(s.stock) } : { size: s.size, stock: 0 })),
         }));
-        setVariants(vs.length ? vs : [blankVariant(sizeSetFor(d.product.category_slug || ''))]);
-        setLoading(false);
-      }).catch(e => { setErr(e.message); setLoading(false); });
+        setVariants(list.length ? list : [blank(sizesOf(cats.find(c => c.id === p.category_id)), true)]);
+      } else {
+        setCategoryId(cats[0]?.id || 0);
+        setVariants([blank(sizesOf(cats[0]), true)]);
+      }
+      setState('ready');
+    }).catch(e => { if (!stale) { setMsg({ ok: false, text: adminError(e) }); setState('failed'); } });
+    return () => { stale = true; };
+    // `t` ne sert qu'au nom proposé pour la copie : changer de langue ne doit pas recharger la fiche.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, from]);
+
+  const patch = (key: number, p: Partial<VState>) => setVariants(l => l.map(v => (v.key === key ? { ...v, ...p } : v)));
+  const setStock = (key: number, size: string, stock: number) => setVariants(l => l.map(v => (v.key === key ? { ...v, sizes: v.sizes.map(s => (s.size === size ? { ...s, stock } : s)) } : v)));
+
+  const changeCategory = (cid: number) => {
+    setCategoryId(cid);
+    const wanted = sizesOf(categories.find(c => c.id === cid));
+    setVariants(l => l.map(v => ({ ...v, sizes: wanted.map(size => v.sizes.find(s => s.size === size) || { size, stock: 0 }) })));
+  };
+
+  const removeVariant = (key: number) => setVariants(l => {
+    const rest = l.filter(v => v.key !== key);
+    return rest.some(v => v.is_default) ? rest : rest.map((v, i) => ({ ...v, is_default: i === 0 }));
+  });
+
+  const upload = async (key: number, files: File[]) => {
+    setMsg(null); setUploading(files.length);
+    for (const file of files) { // l'une après l'autre, dans l'ordre choisi
+      try {
+        const { base64, type } = await compressImage(file);
+        const { url } = await UploadAPI.uploadImage(file.name, base64, type);
+        setVariants(l => l.map(v => (v.key === key ? { ...v, images: [...v.images, url] } : v)));
+      } catch (e) { setMsg({ ok: false, text: `${file.name} : ${adminError(e)}` }); }
+      setUploading(n => n - 1);
     }
-  }, [id]);
-
-  // Les catégories en base sont en français ("sacs", "souliers-sandales"), pas
-  // "bags"/"shoes". On matche le slug réel (ou, à défaut, le nom) pour que la
-  // bonne grille de tailles s'affiche — sinon la comparaison échoue toujours
-  // et les tailles "chaussures" restent affichées même pour la catégorie Sacs.
-  const isBagCategory = (slug: string, catName?: string) =>
-    slug === 'sacs' || /sac/i.test(catName || slug || '');
-  const sizeSetFor = (slug: string, catName?: string) => isBagCategory(slug, catName) ? BAG_SIZES : SHOE_SIZES;
-  const selectedCat = categories.find(c => c.id === Number(categoryId));
-  const sizeSet = selectedCat ? sizeSetFor(selectedCat.slug, selectedCat.name) : SHOE_SIZES;
-
-  // ---- variant helpers ----
-  const updateVariant = (idx: number, patch: Partial<VState>) =>
-    setVariants(vs => vs.map((v, i) => i === idx ? { ...v, ...patch } : v));
-
-  const addVariant = () => {
-    setVariants(vs => [...vs, { ...blankVariant(sizeSet), color_type: 'other', color_hex: '#B24A5A' }]);
-    setPreviewColor(vs => vs); // keep
   };
 
-  const removeVariant = (idx: number) => {
-    setVariants(vs => vs.filter((_, i) => i !== idx));
-    setPreviewColor(p => Math.max(0, p >= idx ? p - 1 : p));
+  const problem = () => {
+    if (!name.trim()) return t('Écrivez le nom du produit.', 'اكتب اسم المنتج.');
+    if (!(Number(price) > 0)) return t('Écrivez le prix.', 'اكتب السعر.');
+    if (Number(discount) < 0 || Number(discount) >= 100) return t('La remise doit être comprise entre 0 et 99 %.', 'يجب أن يكون التخفيض بين 0 و99%.');
+    if (!variants.length) return t('Ajoutez au moins une couleur.', 'أضف لونًا واحدًا على الأقل.');
+    if (variants.some(v => !v.color_name.trim())) return t('Chaque couleur doit avoir un nom.', 'اكتب اسم كل لون.');
+    const bare = variants.find(v => !v.images.length);
+    return bare ? t(`Ajoutez une photo pour la couleur « ${bare.color_name} ».`, `أضف صورة للون «${bare.color_name}».`) : '';
   };
 
-  const setDefault = (idx: number) =>
-    setVariants(vs => vs.map((v, i) => ({ ...v, is_default: i === idx, color_type: i === idx ? 'primary' : (v.color_type === 'primary' ? 'other' : v.color_type) })));
-
-  const setStock = (vIdx: number, size: string, val: number) =>
-    setVariants(vs => vs.map((v, i) => i === vIdx ? { ...v, sizes: v.sizes.map(s => s.size === size ? { ...s, stock: val } : s) } : v));
-
-  const totalStock = (v: VState) => v.sizes.reduce((s, x) => s + Number(x.stock || 0), 0);
-
-  // ---- image upload ----
-  const uploadImage = async (vIdx: number, file: File) => {
-    try {
-      const { base64, type } = await compressImage(file);
-      const { url } = await UploadAPI.uploadImage(file.name, base64, type);
-      // Toujours partir de l'état le plus récent, sinon les photos s'écrasent entre elles.
-      setVariants(vs => vs.map((v, i) => i === vIdx ? { ...v, images: [...v.images, url] } : v));
-    } catch (e: any) { setErr('Envoi échoué : ' + e.message); }
-  };
-
-  const onFile = async (vIdx: number, e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files || []);
-    e.target.value = '';
-    setUploading(true); setErr('');
-    for (const f of files) await uploadImage(vIdx, f); // l'une après l'autre, dans l'ordre choisi
-    setUploading(false);
-  };
-
-  // ---- save ----
-  const validate = () => {
-    if (!name.trim()) return 'Nom requis';
-    if (!categoryId) return 'Catégorie requise';
-    if (!price || Number(price) <= 0) return 'Prix invalide';
-    if (Number(discount) < 0 || Number(discount) >= 100) return 'La remise doit être comprise entre 0 et 99 %';
-    if (variants.length === 0) return 'Ajoutez au moins une couleur';
-    for (const v of variants) {
-      if (!v.color_name.trim()) return 'Chaque couleur doit avoir un nom';
-      if (v.images.length === 0) return `La couleur "${v.color_name || '?'}" doit avoir au moins une image`;
-    }
-    return '';
+  // Après une coupure, une partie des couleurs a pu être enregistrée : sans cette remise à
+  // niveau, réessayer appliquerait deux fois la différence de stock ou créerait un doublon.
+  const resync = async (pid: number) => {
+    const saved = await ProductsAPI.getVariants(pid);
+    setVariants(l => l.map(v => {
+      const s = saved.find(x => x.id === v.id) || (!v.id && saved.find(x => x.color_name === v.color_name.trim() && !l.some(o => o.id === x.id))) || null;
+      return s ? { ...v, id: s.id, sizes: v.sizes.map(z => (Number(s.sizes.find(x => x.size === z.size)?.stock) === z.stock ? { ...z, was: z.stock } : z)) } : v;
+    }));
   };
 
   const save = async () => {
-    const v = validate();
-    if (v) { setErr(v); return; }
-    setErr(''); setSaving(true);
+    const bad = problem();
+    if (bad) { setMsg({ ok: false, text: bad }); return; }
+    setMsg(null); setSaving(true);
+    let pid = id || createdId.current;
+    let colors = false;
     try {
-      // ensure one default
-      let vs = variants.map(v => ({ ...v }));
-      if (!vs.some(v => v.is_default)) vs[0].is_default = true;
-      vs = vs.map(v => ({ ...v, color_type: v.is_default ? 'primary' : (v.color_type === 'primary' ? 'other' : v.color_type) }));
-
-      let productId = Number(id);
-      const payload = {
-        name, description, category_id: Number(categoryId),
-        price: Number(price), discount: Number(discount) || 0, status, featured,
-      };
-      if (isEdit) {
-        await ProductsAPI.updateProduct({ id: productId, ...payload });
-      } else {
-        // Si l'étape des couleurs échoue, réessayer ne doit pas créer un second produit.
-        if (createdId.current) await ProductsAPI.updateProduct({ id: createdId.current, ...payload });
-        else createdId.current = (await ProductsAPI.createProduct(payload)).id;
-        productId = createdId.current;
-      }
-      const vrows = vs.map(v => ({
-        id: v.id, product_id: productId, color_name: v.color_name, color_hex: v.color_hex,
-        color_type: v.color_type, is_default: v.is_default, images: v.images, sizes: v.sizes,
-      }));
-      await ProductsAPI.updateVariants(productId, vrows);
+      const payload = { name, description, category_id: categoryId, price: Number(price), discount: Number(discount) || 0, status: active ? 'active' as const : 'draft' as const, featured };
+      // Si l'étape des couleurs échoue, réessayer ne doit pas créer un second produit.
+      if (pid) await ProductsAPI.updateProduct({ id: pid, ...payload });
+      else pid = createdId.current = (await ProductsAPI.createProduct(payload)).id;
+      colors = true;
+      await ProductsAPI.updateVariants(pid, variants.map(v => ({
+        id: v.id, product_id: pid, color_name: v.color_name, color_hex: v.color_hex, is_default: v.is_default,
+        color_type: v.is_default ? 'primary' as const : 'other' as const, images: v.images, sizes: v.sizes,
+      })));
       navigate('/admin/products');
-    } catch (e: any) { setErr(e.message); setSaving(false); }
+    } catch (e) {
+      if (colors) await resync(pid).catch(() => {});
+      setMsg({ ok: false, text: adminError(e) });
+      setSaving(false);
+    }
   };
 
-  if (loading) return <AdminShell><Spinner className="py-32" /></AdminShell>;
-
-  const previewVariant = variants[previewColor] || variants[0];
-  const finalPrice = effectivePrice(Number(price) || 0, Number(discount) || 0);
+  const title = id ? t('Modifier le produit', 'تعديل المنتج') : t('Nouveau produit', 'منتج جديد');
+  const toggle = (on: boolean, set: (v: boolean) => void, label: string, hint: string) => (
+    <button type="button" role="switch" aria-checked={on} onClick={() => set(!on)} className="w-full flex items-center gap-3 text-start min-h-12">
+      <span className="flex-1"><span className="block font-semibold">{label}</span><span className="block text-sm text-ink/70">{hint}</span></span>
+      <span className={`w-12 h-7 shrink-0 rounded-full p-1 transition-colors ${on ? 'bg-burgundy' : 'bg-ink/25'}`}><span className={`block w-5 h-5 rounded-full bg-white transition-transform ${on ? 'ltr:translate-x-5 rtl:-translate-x-5' : ''}`} /></span>
+    </button>
+  );
 
   return (
-    <div className="min-h-screen bg-softgray">
-      {/* Header */}
-      <header className="sticky top-0 z-40 bg-white/85 backdrop-blur-xl border-b border-bordergray/70">
-        <div className="max-w-md mx-auto px-4 h-14 flex items-center justify-between">
-          <button onClick={() => navigate(-1)} className="tap p-1.5 text-ink"><ChevronLeft size={22} /></button>
-          <span className="font-serif text-base">{isEdit ? 'Modifier' : 'Ajouter un produit'}</span>
-          <button onClick={save} disabled={saving || uploading} className="tap h-9 px-4 rounded-full bg-burgundy text-white text-sm font-medium flex items-center gap-1.5 disabled:opacity-50">
-            {saving ? <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" /> : <Check size={15} />} {uploading ? 'Envoi des photos…' : 'Enregistrer'}
-          </button>
-        </div>
-      </header>
+    <AdminShell title={title}>
+      <PageHead title={title}>
+        <Btn small onClick={() => navigate('/admin/products')}>{t('Fermer', 'إغلاق')}</Btn>
+      </PageHead>
+      {state !== 'ready' ? (state === 'loading' ? <Spinner className="py-24" /> : <Notice msg={msg} />) : (
+        <>
+          <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px] items-start">
+            <div className="space-y-4 min-w-0">
+              <Card className="space-y-4">
+                <Field label={t('Nom', 'الاسم')}><input value={name} maxLength={150} onChange={e => setName(e.target.value)} className={inputLook} /></Field>
+                <Field label={t('Description', 'الوصف')} hint={t('Matière, hauteur du talon, conseil de taille : ce que la cliente demande avant d’acheter.', 'الخامة وارتفاع الكعب ونصيحة المقاس: ما تسأل عنه الزبونة قبل الشراء.')}>
+                  <textarea rows={4} maxLength={5000} value={description} onChange={e => setDescription(e.target.value)} className={`${inputLook} h-auto! py-3`} />
+                </Field>
+              </Card>
+              {variants.map((v, n) => (
+                <Card key={v.key}>
+                  <div className="flex items-center justify-between mb-3"><h2 className="text-lg">{t(`Couleur ${n + 1}`, `اللون ${n + 1}`)}</h2>{variants.length > 1 && <IconBtn label={t('Retirer cette couleur', 'حذف هذا اللون')} icon={Trash2} onClick={() => removeVariant(v.key)} />}</div>
+                  <div className="flex gap-3 items-center">
+                    <label className="relative w-12 h-12 shrink-0 rounded-full ring-1 ring-ink/20 cursor-pointer focus-within:ring-2 focus-within:ring-burgundy" style={{ background: v.color_hex }}><input type="color" aria-label={t('Choisir la couleur', 'اختيار اللون')} value={v.color_hex} onChange={e => patch(v.key, { color_hex: e.target.value })} className="absolute inset-0 w-full h-full opacity-0 cursor-pointer" /></label>
+                    <input aria-label={t('Nom de la couleur', 'اسم اللون')} placeholder={t('Nom : Noir, Beige…', 'الاسم: أسود، بيج…')} maxLength={60} value={v.color_name} onChange={e => patch(v.key, { color_name: e.target.value })} className={inputLook} />
+                  </div>
+                  {variants.length > 1 && <label className="mt-3 flex items-center gap-2.5 min-h-11 text-[15px]"><input type="radio" name="default" checked={v.is_default} onChange={() => setVariants(l => l.map(x => ({ ...x, is_default: x.key === v.key })))} className="w-5 h-5 accent-burgundy" /> {t('Afficher cette couleur en premier', 'عرض هذا اللون أولًا')}</label>}
 
-      <main className="max-w-md mx-auto px-4 pb-28 pt-4 space-y-4">
-        {/* Basic info */}
-        <section className="bg-white rounded-2xl p-4 shadow-soft space-y-4">
-          <div>
-            <label className="text-xs text-ink/60 mb-1.5 block">Nom du produit</label>
-            <input value={name} onChange={e => setName(e.target.value)} placeholder="Ex. Escarpin Laila Rouge"
-              className="w-full h-11 px-3.5 rounded-xl border border-bordergray bg-white text-sm focus:border-burgundy outline-none" />
-          </div>
-          <div>
-            <label className="text-xs text-ink/60 mb-1.5 block">Description</label>
-            <textarea value={description} onChange={e => setDescription(e.target.value)} rows={4} placeholder="Matière, fabrication, style..."
-              className="w-full px-3.5 py-3 rounded-xl border border-bordergray bg-white text-sm focus:border-burgundy outline-none resize-none" />
-          </div>
-          <div>
-            <label className="text-xs text-ink/60 mb-1.5 block">Catégorie</label>
-            <select value={categoryId} onChange={e => {
-              const cid = Number(e.target.value); setCategoryId(cid);
-              const cat = categories.find(c => c.id === cid);
-              const ss = cat ? sizeSetFor(cat.slug, cat.name) : SHOE_SIZES;
-              setVariants(vs => vs.map(v => ({ ...v, sizes: ss.map(s => ({ size: s, stock: v.sizes.find(x => x.size === s)?.stock || 0 })) })));
-            }} className="w-full h-11 px-3 rounded-xl border border-bordergray bg-white text-sm focus:border-burgundy outline-none">
-              {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </select>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="text-xs text-ink/60 mb-1.5 block">Prix (DA)</label>
-              <input type="number" value={price} onChange={e => setPrice(e.target.value)} placeholder="0"
-                className="w-full h-11 px-3.5 rounded-xl border border-bordergray bg-white text-sm focus:border-burgundy outline-none" />
-            </div>
-            <div>
-              <label className="text-xs text-ink/60 mb-1.5 block">Remise (%)</label>
-              <input type="number" value={discount} onChange={e => setDiscount(e.target.value)} placeholder="0"
-                className="w-full h-11 px-3.5 rounded-xl border border-bordergray bg-white text-sm focus:border-burgundy outline-none" />
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="flex-1 flex rounded-xl border border-bordergray overflow-hidden">
-              {(['active', 'draft'] as const).map(s => (
-                <button key={s} onClick={() => setStatus(s)} className={`tap flex-1 h-10 text-sm font-medium ${status === s ? 'bg-burgundy text-white' : 'bg-white text-ink/60'}`}>
-                  {s === 'active' ? 'Actif' : 'Brouillon'}
-                </button>
-              ))}
-            </div>
-            <button onClick={() => setFeatured(f => !f)} className={`tap h-10 px-3 rounded-xl border flex items-center gap-1.5 text-sm ${featured ? 'border-gold bg-gold/10 text-gold' : 'border-bordergray text-ink/50'}`}>
-              <Star size={15} fill={featured ? 'currentColor' : 'none'} /> Vedette
-            </button>
-          </div>
-        </section>
-
-        {/* Couleurs & Variantes */}
-        <section>
-          <div className="flex items-center justify-between mb-3 px-1">
-            <h2 className="font-serif text-lg">Couleurs & Variantes</h2>
-            <span className="text-xs text-ink/40">{variants.length} couleur(s)</span>
-          </div>
-
-          <div className="space-y-3">
-            <AnimatePresence>
-              {variants.map((v, vIdx) => (
-                <motion.div key={vIdx} layout initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, x: -30 }}
-                  className={`bg-white rounded-2xl p-4 shadow-soft border-2 ${v.is_default ? 'border-gold/50' : 'border-transparent'}`}>
-
-                  {/* Color header */}
-                  <div className="flex items-start gap-3">
-                    <label className="relative shrink-0 mt-1">
-                      <span className="block w-11 h-11 rounded-full ring-2 ring-white shadow-soft cursor-pointer" style={{ background: v.color_hex }} />
-                      <input type="color" value={v.color_hex} onChange={e => updateVariant(vIdx, { color_hex: e.target.value })}
-                        className="absolute inset-0 opacity-0 cursor-pointer" />
+                  <h3 className="text-[15px] mt-4 mb-2">{t('Photos', 'الصور')}</h3>
+                  <div className="grid grid-cols-3 sm:grid-cols-5 gap-2.5">
+                    {v.images.map((src, i) => (
+                      <div key={src + i} className="relative aspect-square rounded-[14px] overflow-hidden bg-lavender">
+                        <img src={src} alt="" className="w-full h-full object-cover" />
+                        <button type="button" aria-label={t('Retirer la photo', 'حذف الصورة')} onClick={() => patch(v.key, { images: v.images.filter((_, k) => k !== i) })} className="tap absolute top-1 end-1 w-9 h-9 rounded-full bg-ink/65 text-white flex items-center justify-center"><X size={16} /></button>
+                        {i === 0 ? <span className="absolute bottom-0 inset-x-0 bg-burgundy text-white text-xs font-semibold text-center py-1">{t('Principale', 'الرئيسية')}</span>
+                          : <button type="button" aria-label={t('Mettre en premier', 'جعلها الرئيسية')} onClick={() => patch(v.key, { images: [src, ...v.images.filter((_, k) => k !== i)] })} className="tap absolute bottom-1 start-1 w-9 h-9 rounded-full bg-white text-burgundy flex items-center justify-center"><Star size={16} /></button>}
+                      </div>
+                    ))}
+                    <label className="tap aspect-square rounded-[14px] border-2 border-dashed border-burgundy/35 text-burgundy flex flex-col items-center justify-center gap-1 text-sm font-semibold cursor-pointer focus-within:ring-2 focus-within:ring-burgundy">
+                      <ImagePlus size={22} aria-hidden />{t('Ajouter', 'إضافة')}
+                      <input type="file" accept="image/*" multiple disabled={uploading > 0} className="sr-only" onChange={e => { const files = [...(e.target.files || [])]; e.target.value = ''; upload(v.key, files); }} />
                     </label>
-                    <div className="flex-1 grid grid-cols-2 gap-2">
-                      <input value={v.color_name} onChange={e => updateVariant(vIdx, { color_name: e.target.value })} placeholder="Nom couleur"
-                        className="h-10 px-3 rounded-lg border border-bordergray bg-white text-sm focus:border-burgundy outline-none" />
-                      <input value={v.color_hex} onChange={e => updateVariant(vIdx, { color_hex: e.target.value })} placeholder="#8B1E3F"
-                        className="h-10 px-3 rounded-lg border border-bordergray bg-white text-sm font-mono focus:border-burgundy outline-none" />
-                    </div>
-                    <button onClick={() => removeVariant(vIdx)} className="tap p-2 text-ink/30 hover:text-rose"><Trash2 size={16} /></button>
                   </div>
 
-                  {/* Type + default */}
-                  <div className="flex items-center gap-2 mt-3">
-                    <div className="flex rounded-lg border border-bordergray overflow-hidden">
-                      {(['primary', 'other'] as const).map(t => (
-                        <button key={t} onClick={() => updateVariant(vIdx, { color_type: t })}
-                          className={`tap px-3 h-8 text-xs font-medium ${v.color_type === t ? 'bg-burgundy text-white' : 'bg-white text-ink/50'}`}>
-                          {t === 'primary' ? 'Couleur principale' : 'Autre couleur'}
-                        </button>
-                      ))}
-                    </div>
-                    <button onClick={() => setDefault(vIdx)} className={`tap h-8 px-3 rounded-lg text-xs font-medium flex items-center gap-1 ${v.is_default ? 'bg-gold/20 text-gold' : 'border border-bordergray text-ink/50'}`}>
-                      <Star size={12} fill={v.is_default ? 'currentColor' : 'none'} /> {v.is_default ? 'Par défaut' : 'Définir par défaut'}
-                    </button>
+                  <div className="flex justify-between mt-5 mb-2 text-[15px]"><h3>{t('Stock par taille', 'المخزون حسب المقاس')}</h3><span className="text-ink/70">{t(`${total(v)} pièces`, `${total(v)} قطعة`)}</span></div>
+                  <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                    {v.sizes.map(s => <label key={s.size} className="block text-center"><span className="block text-[13px] text-ink/70 mb-1">{sizeLabel(s.size, t)}</span><input inputMode="numeric" value={s.stock} onFocus={e => e.target.select()} onChange={e => setStock(v.key, s.size, Number(e.target.value.replace(/\D/g, '').slice(0, 5)))} className={`${inputLook} px-1! text-center font-bold`} /></label>)}
                   </div>
-
-                  {/* Images */}
-                  <div className="mt-4">
-                    <p className="text-xs text-ink/60 mb-2">Images ({v.images.length})</p>
-                    <div className="grid grid-cols-4 gap-2">
-                      {v.images.map((img, iIdx) => (
-                        <div key={iIdx} className="relative aspect-square rounded-lg overflow-hidden bg-softgray group">
-                          <img src={img} className="w-full h-full object-cover" />
-                          <button onClick={() => updateVariant(vIdx, { images: v.images.filter((_, i) => i !== iIdx) })}
-                            className="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/50 text-white flex items-center justify-center tap opacity-0 group-hover:opacity-100 transition"><X size={11} /></button>
-                          <span className="absolute bottom-0 inset-x-0 bg-black/40 text-white text-[8px] text-center py-0.5">{['face', 'profil', 'détail', ' dos'][iIdx] || iIdx + 1}</span>
-                        </div>
-                      ))}
-                      <button onClick={() => fileRefs.current[vIdx]?.click()}
-                        className="aspect-square rounded-lg border-2 border-dashed border-bordergray flex flex-col items-center justify-center gap-1 text-ink/40 tap hover:border-burgundy hover:text-burgundy">
-                        <ImagePlus size={18} /><span className="text-[9px]">Ajouter</span>
-                      </button>
-                    </div>
-                    <input ref={el => { fileRefs.current[vIdx] = el; }} type="file" accept="image/*" multiple className="hidden" onChange={e => onFile(vIdx, e)} />
-                  </div>
-
-                  {/* Sizes & stock */}
-                  <div className="mt-4">
-                    <div className="flex items-center justify-between mb-2">
-                      <p className="text-xs text-ink/60">Tailles & Stock</p>
-                      <span className="text-xs font-medium text-burgundy">Stock total: {totalStock(v)}</span>
-                    </div>
-                    <div className={`grid gap-2 ${v.sizes.length > 4 ? 'grid-cols-6' : 'grid-cols-3'}`}>
-                      {v.sizes.map(s => (
-                        <div key={s.size} className="rounded-lg border border-bordergray overflow-hidden">
-                          <div className="bg-softgray text-center text-[10px] py-0.5 font-medium text-ink/60">{s.size}</div>
-                          <input type="number" min="0" value={s.stock} onChange={e => setStock(vIdx, s.size, Number(e.target.value))}
-                            className="w-full h-9 text-center text-sm bg-white outline-none focus:bg-burgundy/5" />
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </motion.div>
+                </Card>
               ))}
-            </AnimatePresence>
-          </div>
-
-          <button onClick={addVariant} className="tap mt-3 w-full h-12 rounded-2xl border-2 border-dashed border-burgundy/30 text-burgundy font-medium text-sm flex items-center justify-center gap-2 hover:bg-burgundy/5">
-            <Plus size={18} /> Ajouter une autre couleur
-          </button>
-        </section>
-
-        {/* Real-time preview */}
-        <section className="bg-white rounded-2xl p-4 shadow-soft">
-          <div className="flex items-center gap-2 mb-3"><Eye size={15} className="text-gold" /><h2 className="font-serif text-base">Aperçu client</h2></div>
-          {previewVariant ? (
-            <div className="flex gap-3">
-              <div className="w-24 h-28 rounded-xl overflow-hidden bg-softgray shrink-0">
-                {previewVariant.images[0] ? <img src={previewVariant.images[0]} className="w-full h-full object-cover" /> : <div className="w-full h-full flex items-center justify-center text-ink/20 text-xs">Aucune image</div>}
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="font-serif text-sm truncate">{name || 'Nom du produit'}</p>
-                <div className="flex items-baseline gap-1.5 mt-0.5">
-                  {Number(discount) > 0 && <span className="text-xs text-ink/40 line-through">{Number(price).toFixed(0)} DA</span>}
-                  <span className="text-sm font-semibold text-burgundy">{finalPrice.toFixed(0)} DA</span>
-                </div>
-                <div className="flex gap-1.5 mt-2">
-                  {variants.map((v, i) => (
-                    <button key={i} onClick={() => setPreviewColor(i)} className={`w-5 h-5 rounded-full ring-1 ${previewColor === i ? 'ring-2 ring-burgundy ring-offset-1' : 'ring-bordergray'}`} style={{ background: v.color_hex }} />
-                  ))}
-                </div>
-                <div className="flex gap-1 mt-2">
-                  {previewVariant.sizes.slice(0, 6).map(s => (
-                    <span key={s.size} className={`text-[9px] px-1.5 py-0.5 rounded ${Number(s.stock) > 0 ? 'bg-softgray text-ink/60' : 'bg-softgray text-ink/25 line-through'}`}>{s.size}</span>
-                  ))}
-                </div>
-              </div>
+              <Btn tone="soft" icon={Plus} onClick={() => setVariants(l => [...l, blank(sizesOf(categories.find(c => c.id === categoryId)), !l.length)])} className="w-full">{t('Ajouter une couleur', 'إضافة لون')}</Btn>
             </div>
-          ) : <p className="text-sm text-ink/40">Ajoutez une couleur pour voir l'aperçu</p>}
-        </section>
 
-        {err && <p className="text-sm text-rose text-center bg-rose/5 rounded-xl py-2.5">{err}</p>}
-      </main>
-    </div>
+            <div className="space-y-4 lg:sticky lg:top-8">
+              <Card className="space-y-4">
+                <div className="grid grid-cols-2 gap-3">
+                  <Field label={t('Prix (DA)', 'السعر (دج)')}><input dir="ltr" inputMode="numeric" value={price} onChange={e => setPrice(e.target.value.replace(/[^\d.]/g, ''))} className={inputLook} /></Field>
+                  <Field label={t('Remise (%)', 'التخفيض (%)')}><input dir="ltr" inputMode="numeric" value={discount} onChange={e => setDiscount(e.target.value.replace(/\D/g, '').slice(0, 2))} className={inputLook} /></Field>
+                </div>
+                {Number(price) > 0 && <p className="text-[15px]">{t('La cliente paie', 'تدفع الزبونة')} <b className="text-burgundy"><bdi>{da(effectivePrice(Number(price), Number(discount) || 0))}</bdi></b></p>}
+                <Field label={t('Catégorie', 'الصنف')}><select value={categoryId} onChange={e => changeCategory(Number(e.target.value))} className={inputLook}>{categories.map(c => <option key={c.id} value={c.id}>{t(c.name, categoryAr(c.name))}</option>)}</select></Field>
+              </Card>
+              <Card className="space-y-3">
+                {toggle(active, setActive, t('En ligne', 'معروض في المتجر'), t('Visible par les clientes', 'تراه الزبونات'))}
+                {toggle(featured, setFeatured, t('Produit vedette', 'منتج مميز'), t('Mis en avant dans la boutique', 'يظهر في مكان بارز'))}
+              </Card>
+            </div>
+          </div>
+          <div className="sticky bottom-[calc(80px+env(safe-area-inset-bottom))] lg:bottom-4 z-30 mt-4 bg-white rounded-[22px] border border-burgundy/25 shadow-lift p-3 space-y-2.5">
+            <Notice msg={msg} onClose={() => setMsg(null)} className="" />
+            <Btn tone="main" busy={saving} disabled={uploading > 0} onClick={save} className="w-full">{uploading ? t(`Envoi des photos (${uploading})…`, `جارٍ رفع الصور (${uploading})…`) : t('Enregistrer le produit', 'حفظ المنتج')}</Btn>
+          </div>
+        </>
+      )}
+    </AdminShell>
   );
 }

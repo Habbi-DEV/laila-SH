@@ -1,26 +1,34 @@
 import { Link, useNavigate } from 'react-router-dom';
+import AdminRoute from '../../components/admin/AdminRoute';
+import AuthPage from '../../components/admin/AuthPage';
 import PasswordForm from '../../components/admin/PasswordForm';
+import { buttonLook } from '../../components/admin/ui';
 import Spinner from '../../components/customer/Spinner';
 import { useAuth } from '../../contexts/AuthContext';
+import { useLang } from '../../lib/i18n';
+import { touch } from '../../lib/session';
 import { openedFromRecovery } from '../../lib/supabase';
 
-// Page ouverte par le lien « mot de passe oublié » reçu par email.
+if (openedFromRecovery) touch(); // le lien vaut une nouvelle connexion
+
+// Page ouverte par le lien « mot de passe oublié » reçu par email. AdminRoute demande d'abord
+// le code de validation si les deux étapes sont activées.
 export default function ResetPassword() {
   const { user, loading } = useAuth();
+  const { t } = useLang();
   const navigate = useNavigate();
+  const title = t('Nouveau mot de passe', 'كلمة مرور جديدة');
+  if (loading) return <AuthPage title={title}><Spinner /></AuthPage>;
+  if (user && openedFromRecovery) {
+    return (
+      <AdminRoute>
+        <AuthPage title={title}><PasswordForm askCurrent={false} onDone={() => navigate('/admin/dashboard', { replace: true })} /></AuthPage>
+      </AdminRoute>
+    );
+  }
   return (
-    <div className="min-h-screen bg-softgray flex items-center justify-center px-5">
-      <div className="w-full max-w-sm">
-        <h1 className="font-serif text-2xl text-center mb-6">Nouveau mot de passe</h1>
-        {loading ? <Spinner /> : user && openedFromRecovery ? (
-          <PasswordForm askCurrent={false} onDone={() => navigate('/admin/dashboard', { replace: true })} />
-        ) : (
-          <div className="bg-white rounded-2xl p-6 shadow-card text-center space-y-4">
-            <p className="text-sm text-ink/70">Ce lien n’est plus valable. Demandez-en un nouveau depuis la page de connexion.</p>
-            <Link to="/admin" className="tap inline-flex items-center h-11 px-5 rounded-xl bg-burgundy text-white text-sm">Page de connexion</Link>
-          </div>
-        )}
-      </div>
-    </div>
+    <AuthPage title={title} text={t('Ce lien n’est plus valable. Demandez-en un nouveau depuis la page de connexion.', 'لم يعد هذا الرابط صالحًا. اطلب رابطًا جديدًا من صفحة الدخول.')}>
+      <Link to="/admin" className={`${buttonLook('main')} w-full`}>{t('Page de connexion', 'صفحة الدخول')}</Link>
+    </AuthPage>
   );
 }

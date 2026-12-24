@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect, type ReactNode } from 'react';
-import supabase from '../lib/supabase';
+import supabase, { checkPassword } from '../lib/supabase';
+import { LOGIN_FLAG } from '../lib/session';
 
 type User = { id: string; email: string } | null;
 
@@ -37,9 +38,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signIn = async (email: string, password: string) => {
     const { error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) throw error;
+    sessionStorage.setItem(LOGIN_FLAG, '1'); // noté dans le journal une fois l'accès vérifié
   };
 
-  const signOut = async () => { await supabase.auth.signOut(); };
+  const signOut = async () => { await supabase.auth.signOut({ scope: 'local' }); };
 
   const requestReset = async (email: string) => {
     const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/admin/reset-password` });
@@ -48,7 +50,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // Renvoie true si les autres appareils ont bien été déconnectés.
   const changePassword = async (next: string, current?: string) => {
-    if (current !== undefined) await signIn(user?.email || '', current);
+    if (current !== undefined) await checkPassword(user?.email || '', current);
     const { error } = await supabase.auth.updateUser({ password: next });
     if (error) throw error;
     const { error: serr } = await supabase.auth.signOut({ scope: 'others' });
