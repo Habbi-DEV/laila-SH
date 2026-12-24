@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Ban, Check, CheckCheck, FileText, GitMerge, MessageCircle, Pencil, Phone, PhoneMissed, ShieldAlert, Truck, Undo2 } from 'lucide-react';
 import { ApiError, OrdersAPI, UsersAPI, type CarrierHub } from '../../lib/api';
-import { adminError, ago, CALLS, canEdit, da, dateTime, describeEvent, hasParcel, itemsTotal, orderMessage, STATUSES, statusName, whatsapp } from '../../lib/admin';
+import { adminError, ago, CALLS, canEdit, da, dateTime, describeEvent, hasParcel, itemsTotal, ltr, orderMessage, STATUSES, statusName, whatsapp } from '../../lib/admin';
 import { useLang } from '../../lib/i18n';
 import { sizeLabel } from '../../lib/sizes';
 import type { AdminEvent, Order } from '../../lib/types';
@@ -43,7 +43,7 @@ export default function OrderSheet({ order: o, siblings, onClose, onEdit, refres
       action: status === 'cancelled' ? t('Annuler la commande', 'إلغاء الطلب') : t('Retournée', 'مُرجع'), danger: true,
       text: <>
         <p>{t('Les articles reviennent dans le stock.', 'ستعود القطع إلى المخزون.')}</p>
-        {status === 'cancelled' && hasParcel(o) && <p className="mt-2 font-semibold text-rose">{t(`Le colis ${o.tracking_number} existe chez ZR Express : annulez-le aussi dans votre espace ZR Express.`, `الطرد ${o.tracking_number} موجود لدى ZR Express. ألغِه أيضًا من حسابك لديهم.`)}</p>}
+        {status === 'cancelled' && hasParcel(o) && <p className="mt-2 font-semibold text-rose">{t(`Le colis ${o.tracking_number} existe chez ZR Express : annulez-le aussi dans votre espace ZR Express.`, `الطرد ${ltr(o.tracking_number)} موجود لدى ZR Express. ألغِه أيضًا من حسابك لديهم.`)}</p>}
       </>,
     })) return;
     await run(status, () => OrdersAPI.updateOrderStatus(o.id, status));
@@ -57,7 +57,7 @@ export default function OrderSheet({ order: o, siblings, onClose, onEdit, refres
     setBusy('ship'); setMsg(null); setHubs(null);
     try {
       const r = await OrdersAPI.createShippingParcel(o.id, hubId);
-      setMsg({ ok: true, text: `${t(`Colis créé : ${r.tracking_number}.`, `أُنشئ الطرد برقم ${r.tracking_number}.`)}${r.note ? ` ${r.note}` : ''}` });
+      setMsg({ ok: true, text: `${t(`Colis créé : ${r.tracking_number}.`, `أُنشئ الطرد برقم ${ltr(r.tracking_number)}.`)}${r.note ? ` ${r.note}` : ''}` });
     } catch (e) {
       if (e instanceof ApiError && e.data.code === 'choose_hub') setHubs(e.data.hubs || []);
       else setMsg({ ok: false, text: adminError(e) });

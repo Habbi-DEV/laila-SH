@@ -15,7 +15,7 @@ import { BAG_SIZES, SHOE_SIZES, type Category, type ProductVariant } from '../..
 // `was` : stock affiché à l'ouverture. Le serveur n'applique que la différence, pour ne pas
 // recréer les paires vendues pendant que la page était ouverte.
 interface SizeState { size: string; stock: number; was?: number }
-interface VState { key: number; id?: number; color_name: string; color_hex: string; is_default: boolean; images: string[]; sizes: SizeState[] }
+interface VState { key: number; loaded?: SizeState[]; id?: number; color_name: string; color_hex: string; is_default: boolean; images: string[]; sizes: SizeState[] }
 
 let nextKey = 1;
 const blank = (sizes: string[], first: boolean): VState => ({ key: nextKey++, color_name: '', color_hex: '#8B1E3F', is_default: first, images: [], sizes: sizes.map(size => ({ size, stock: 0 })) });
@@ -83,7 +83,9 @@ function Editor({ id, from }: { id: number; from: number }) {
   const changeCategory = (cid: number) => {
     setCategoryId(cid);
     const wanted = sizesOf(categories.find(c => c.id === cid));
-    setVariants(l => l.map(v => ({ ...v, sizes: wanted.map(size => v.sizes.find(s => s.size === size) || { size, stock: 0 }) })));
+    if (wanted === sizesOf(categories.find(c => c.id === categoryId))) return;
+    // Revenir à la catégorie de départ rend les tailles et le stock d'origine.
+    setVariants(l => l.map(v => ({ ...v, loaded: undefined, sizes: v.loaded || wanted.map(size => ({ size, stock: 0 })), ...(!v.loaded && { loaded: v.sizes }) })));
   };
 
   const removeVariant = (key: number) => setVariants(l => {

@@ -142,6 +142,9 @@ function translate(message: string) {
   return tr(message, `تعذّرت العملية. رسالة الخادم: ${message}`);
 }
 
+// Garde un numéro de suivi dans le bon sens au milieu d'un texte arabe.
+export const ltr = (s: unknown) => `\u2066${s}\u2069`;
+
 // --- Journal ---
 
 type Row = { action: string; target: string; order_id: number | null; detail: Record<string, unknown> };
@@ -155,7 +158,7 @@ export function describeEvent(e: Row): string {
     case 'order.status': return tr(`${statusName(String(d.from))} → ${statusName(String(d.to))}`, `من «${statusName(String(d.from))}» إلى «${statusName(String(d.to))}»`);
     case 'order.call': { const c = CALLS[String(d.result)]; return tr(`Appel : ${c?.fr || ''}`, `اتصال: ${c?.ar || ''}`); }
     case 'order.note': return tr(`Note : ${d.text}`, `ملاحظة: ${d.text}`);
-    case 'order.ship': return tr(`Colis créé chez ZR Express : ${d.tracking}`, `أُنشئ طرد لدى ZR Express برقم ${d.tracking}`);
+    case 'order.ship': return tr(`Colis créé chez ZR Express : ${d.tracking}`, `أُنشئ طرد لدى ZR Express برقم ${ltr(d.tracking)}`);
     case 'order.merge': return tr(`Regroupée avec : ${pair(d.merged).join(', ')}`, `جُمعت معه الطلبات: ${pair(d.merged).join('، ')}`);
     case 'product.create': return tr(`Produit ajouté : ${e.target}`, `أُضيف المنتج ${e.target}`);
     case 'product.delete': return tr(`Produit supprimé : ${e.target}`, `حُذف المنتج ${e.target}`);

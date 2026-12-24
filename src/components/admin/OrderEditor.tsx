@@ -16,8 +16,10 @@ const MAX = 10;
 const PLACEHOLDER = / \(adresse à confirmer\)$/;
 
 // Nouvelle commande prise par téléphone ou message, ou correction d'une commande existante.
-export default function OrderEditor({ order, onClose, onSaved }: { order: Order | null; onClose: () => void; onSaved: (id: number) => void }) {
+export default function OrderEditor({ order: opened, onClose, onSaved }: { order: Order | null; onClose: () => void; onSaved: (id: number) => void }) {
   const { t, lang } = useLang();
+  // Figée à l'ouverture : la liste se rafraîchit en direct, et `rev` doit rester celle des champs affichés.
+  const [order] = useState(opened);
   const [wilayas, setWilayas] = useState<Wilaya[] | null>(null);
   const [products, setProducts] = useState<InventoryProduct[]>([]);
   const [communes, setCommunes] = useState<Commune[]>([]);
