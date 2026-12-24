@@ -35,7 +35,7 @@ test('nouvelles fonctions : refusées sans compte administrateur, rien n’est �
   const { body } = await place();
   const before = JSON.stringify(db);
   const all = [[orders, 'POST', 'manual'], [orders, 'POST', 'event'], [orders, 'PUT', 'edit'], [orders, 'PUT', 'wilaya'], [orders, 'GET', 'events'],
-    [users, 'GET', 'customer'], [users, 'PUT', 'customer'], [users, 'GET', 'verify'], [system, 'GET', 'stats'], [system, 'GET', 'events'], [system, 'GET', 'pending'], [system, 'POST', 'security'],
+    [users, 'GET', 'customer'], [users, 'PUT', 'customer'], [users, 'GET', 'verify'], [system, 'GET', 'stats'], [system, 'GET', 'events'], [system, 'GET', 'pending'], [system, 'POST', 'security'], [system, 'GET', 'telegram'], [system, 'POST', 'telegram'],
     [products, 'GET', 'inventory'], [products, 'PUT', 'inventory'], [products, 'PUT', 'variant'], [products, 'PUT', 'product'], [products, 'POST', 'product'], [products, 'DELETE', 'product']];
   for (const user of [null, { ...ADMIN, email: 'intrus@x.com' }]) {
     state.user = user;

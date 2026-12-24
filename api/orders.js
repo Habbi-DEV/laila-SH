@@ -6,6 +6,7 @@ import { buildTrustedItems, productsTotal } from './_utils/pricing.js';
 import { reserveStock, releaseStock, logStock } from './_utils/stock.js';
 import { TO_CONFIRM, createZrParcel, getZrLabel, checkZr, isFakeTracking } from './_utils/zrexpress.js';
 import { normalizePhone } from './_utils/phone.js';
+import { notifyOrder } from './_utils/telegram.js';
 
 const STATUSES = ['pending', 'confirmed', 'shipped', 'delivered', 'cancelled', 'returned'];
 const RELEASED = ['cancelled', 'returned']; // statuts pour lesquels le stock est rendu
@@ -157,7 +158,10 @@ async function createOrder(req, admin = null) {
   }
 
   // Non bloquant : la commande est déjà enregistrée.
-  const { error: cerr } = await supabase.from('customers').upsert({ phone, name: customer.customer_name }, { onConflict: 'phone' });
+  const [{ error: cerr }] = await Promise.all([
+    supabase.from('customers').upsert({ phone, name: customer.customer_name }, { onConflict: 'phone' }),
+    admin ? null : notifyOrder(order, shipping, req.headers.host),
+  ]);
   if (cerr) console.error('customers upsert', cerr);
   await logStock(moves, 'sale');
   if (admin) await logEvent(admin, 'order.create', { order_id: order.id, target: customer.customer_name });

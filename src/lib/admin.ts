@@ -94,6 +94,11 @@ const CODES: Record<string, [string, string]> = {
   NOT_ADMIN: ['Votre session a expiré. Reconnectez-vous.', 'انتهت الجلسة. سجّل الدخول من جديد.'],
 };
 const MESSAGES: [RegExp, string][] = [
+  [/bot n’a pas encore reçu/, 'لم تصل رسالتك إلى البوت بعد. افتح Telegram واضغط «ابدأ» ثم ارجع إلى هنا.'],
+  [/Telegram refuse la clé|TELEGRAM_BOT_TOKEN/, 'رفض Telegram مفتاح البوت. راجع TELEGRAM_BOT_TOKEN في Vercel.'],
+  [/bot est bloqué/, 'البوت محظور في Telegram. ارفع الحظر عنه ثم حاول مرة أخرى.'],
+  [/Telegram (ne répond|a refusé)/, 'لا يستجيب Telegram الآن. حاول بعد قليل.'],
+  [/Aucun téléphone n’est lié/, 'لا يوجد هاتف مربوط.'],
   [/taille (.+?)\) est épuisé/, 'نفد المقاس $1.'],
   [/taille (.+?)\) : il n'en reste que (\d+)/, 'بقي $2 فقط من المقاس $1.'],
   [/taille (.+?)\) n'est plus disponible/, 'المقاس $1 لم يعد متوفرًا.'],
@@ -176,6 +181,8 @@ export function describeEvent(e: Row): string {
     case 'security.password': return tr('Mot de passe changé', 'غُيّرت كلمة المرور');
     case 'security.mfa_on': return tr('Validation en deux étapes activée', 'فُعّل التحقق بخطوتين');
     case 'security.mfa_off': return tr('Appareil de validation retiré', 'أُزيل جهاز من التحقق بخطوتين');
+    case 'telegram.link': return tr(`Alertes Telegram activées : ${e.target}`, `فُعّلت تنبيهات Telegram: ${e.target}`);
+    case 'telegram.off': return tr('Alertes Telegram coupées', 'أُوقفت تنبيهات Telegram');
     default: return e.action;
   }
 }
