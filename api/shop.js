@@ -6,7 +6,8 @@ import { normalizePhone } from './_utils/phone.js';
 import { findPromo, publicSettings, readSettings, validateSettings } from './_utils/settings.js';
 
 const text = (v, max) => String(v ?? '').trim().slice(0, max);
-const CDN = 'public, max-age=0, s-maxage=60, stale-while-revalidate=600';
+// Court et sans copie périmée : un changement enregistré se voit au chargement suivant.
+const CDN = 'public, max-age=0, s-maxage=10';
 
 // Seule une cliente livrée peut donner son avis, une fois par produit. Il attend l'accord de la boutique.
 async function addReview(req) {

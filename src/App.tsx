@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import AutoUpdate from './components/AutoUpdate';
 import ScrollToTop from './components/ScrollToTop';
 import PageViews from './components/customer/PageViews';
 import Spinner from './components/customer/Spinner';
@@ -20,6 +21,7 @@ export default function App() {
   return (
     <BrowserRouter>
       <ScrollToTop />
+      <AutoUpdate />
       <PageViews />
       <Suspense fallback={<div className="min-h-screen bg-softgray flex items-center justify-center"><Spinner /></div>}>
         <Routes>

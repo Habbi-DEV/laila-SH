@@ -57,6 +57,11 @@ test('code inconnu, expiré ou changé : refusé sans toucher au stock', async (
   assert.equal(db.product_variants[0].sizes[0].stock, 5);
 });
 
+test('un réglage enregistré n’est jamais servi périmé', async () => {
+  const cache = (await call(shop, 'GET', { type: 'settings' })).headers['Cache-Control'];
+  assert.match(cache, /s-maxage=10$/);
+});
+
 test('case code promo masquée : codes gardés mais refusés', async () => {
   const saved = await call(shop, 'PUT', { type: 'settings' }, { ...SAVE, promo_on: false }, true);
   assert.equal(saved.body.promos.length, 1);

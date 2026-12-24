@@ -30,7 +30,7 @@ export default function AdminOffers() {
     try {
       const data = await ShopAPI.saveSettings(form!);
       setSaved(data); setForm(data);
-      setMsg({ ok: true, text: t('Enregistré. Visible dans la boutique d’ici une minute ou deux.', 'تم الحفظ. يظهر في المتجر خلال دقيقة أو دقيقتين.') });
+      setMsg({ ok: true, text: t('Enregistré. Visible dans la boutique au prochain chargement.', 'تم الحفظ. يظهر في المتجر بعد ثوانٍ، عند فتح الصفحة من جديد.') });
     } catch (e) { setMsg({ ok: false, text: adminError(e) }); }
     setBusy(''); window.scrollTo(0, 0);
   };

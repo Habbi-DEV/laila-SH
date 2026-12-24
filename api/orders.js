@@ -424,7 +424,7 @@ export default async function handler(req, res) {
         const { data, error } = await supabase.from('wilayas').select('*').order('id', { ascending: true });
         if (error) throw error;
         // L'administration lit la base ; la boutique, une copie d'une minute.
-        if (!req.headers.authorization && !req.query.fresh) res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=60, stale-while-revalidate=600');
+        if (!req.headers.authorization && !req.query.fresh) res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=10');
         return res.status(200).json(openOnly(data));
       }
       if (type === 'communes') {
