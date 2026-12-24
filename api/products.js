@@ -1,11 +1,46 @@
 import supabase from './_utils/db-client.js';
-import { verifyAdmin } from './_utils/verify-admin.js';
+import { requireAdmin, verifyAdmin } from './_utils/verify-admin.js';
 import { HttpError, sendError } from './_utils/http.js';
+import { logEvent } from './_utils/events.js';
+import { logStock, saveVariant, setStock } from './_utils/stock.js';
 
 function assertValidPrice(price, discount) {
   if (!(Number(price) > 0)) throw new HttpError(400, 'Prix invalide');
   const d = Number(discount || 0);
   if (!(d >= 0 && d < 100)) throw new HttpError(400, 'La remise doit être comprise entre 0 et 99 %');
+}
+
+const text = (v, max) => String(v ?? '').trim().slice(0, max);
+const validStock = v => Number.isInteger(v) && v >= 0 && v <= 99999;
+const validImage = u => typeof u === 'string' && u.length < 500 && /^(https:\/\/|\/(?!\/))/.test(u);
+
+// Seuls ces champs peuvent être écrits, quoi qu'envoie le navigateur.
+function readProduct(b) {
+  assertValidPrice(b.price, b.discount);
+  const name = text(b.name, 150);
+  if (!name) throw new HttpError(400, 'Nom requis');
+  return {
+    name, description: text(b.description, 5000), category_id: Number(b.category_id) || null,
+    price: Number(b.price), discount: Number(b.discount || 0),
+    status: b.status === 'active' ? 'active' : 'draft', featured: !!b.featured,
+  };
+}
+
+function readVariant(v) {
+  const color_name = text(v?.color_name, 60);
+  const color_hex = v?.color_hex || '#000000';
+  if (!color_name || !/^#[0-9a-f]{3,8}$/i.test(color_hex)) throw new HttpError(400, 'Couleur invalide');
+  const images = v.images || [], sizes = v.sizes || [];
+  if (!Array.isArray(images) || images.length > 20 || !images.every(validImage)) throw new HttpError(400, 'Photo invalide');
+  if (!Array.isArray(sizes) || sizes.length > 40) throw new HttpError(400, 'Tailles invalides');
+  return {
+    color_name, color_hex, images, color_type: v.color_type === 'primary' ? 'primary' : 'other', is_default: !!v.is_default,
+    sizes: sizes.map(s => {
+      const size = text(s?.size, 20), stock = Number(s?.stock);
+      if (!size || !validStock(stock)) throw new HttpError(400, 'Stock invalide');
+      return validStock(s.was) ? { size, stock, was: s.was } : { size, stock };
+    }),
+  };
 }
 
 // --- دوال مساعدة (من ملف products القديم) ---
@@ -43,10 +78,6 @@ function attachVariantsSummary(products, variants) {
 
 // --- الدالة الرئيسية للـ API ---
 export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
-  if (req.method === 'OPTIONS') return res.status(204).end();
 
   // تحديد نوع العملية المطلوبة (افتراضياً product)
   // الأنواع المتاحة: 'product', 'category', 'variant', 'inventory'
@@ -68,14 +99,18 @@ export default async function handler(req, res) {
 
       // --- الجرد (Inventory) [يتطلب صلاحيات مدير] ---
       if (type === 'inventory') {
-        if (!isAdmin) return res.status(403).json({ error: 'Accès administrateur requis' });
+        await requireAdmin(req);
+        cachePublic();
 
-        const { data: categories } = await supabase.from('categories').select('*');
-        const catMap = new Map((categories || []).map(c => [c.id, c.name]));
-
-        const { data: products } = await supabase.from('products').select('*').order('name', { ascending: true });
-        const { data: variants } = await supabase.from('product_variants').select('*').order('product_id', { ascending: true });
-        const { data: logs } = await supabase.from('stock_logs').select('*').order('created_at', { ascending: false }).limit(20);
+        // Une lecture ratée doit se voir, pas s'afficher comme un stock vide.
+        const read = async q => { const { data, error } = await q; if (error) throw error; return data; };
+        const [categories, products, variants, logs] = await Promise.all([
+          read(supabase.from('categories').select('*')),
+          read(supabase.from('products').select('*').order('name', { ascending: true })),
+          read(supabase.from('product_variants').select('*').order('product_id', { ascending: true })),
+          read(supabase.from('stock_logs').select('*').order('created_at', { ascending: false }).limit(40)),
+        ]);
+        const catMap = new Map(categories.map(c => [c.id, c.name]));
 
         const variantsByProduct = new Map();
         for (const v of variants || []) {
@@ -91,6 +126,7 @@ export default async function handler(req, res) {
             id: p.id,
             name: p.name,
             category_name: catMap.get(p.category_id) || null,
+            price: Number(p.price), discount: Number(p.discount || 0), status: p.status,
             cover_image: cover,
             variants: pvars.map(v => ({
               id: v.id, color_name: v.color_name, color_hex: v.color_hex, sizes: v.sizes || [], images: v.images || [],
@@ -117,6 +153,7 @@ export default async function handler(req, res) {
         }
         const { data, error } = await supabase.from('product_variants').select('*').eq('product_id', Number(pid)).order('is_default', { ascending: false });
         if (error) throw error;
+        res.setHeader('Cache-Control', 'private, no-store');
         return res.status(200).json(data);
       }
 
@@ -167,81 +204,57 @@ export default async function handler(req, res) {
     // ==========================================
     // حماية التعديلات: جميع عمليات POST, PUT, DELETE تتطلب مدير
     // ==========================================
-    const admin = await verifyAdmin(req);
-    if (!admin) return res.status(403).json({ error: 'Accès administrateur requis' });
+    const admin = await requireAdmin(req);
+    res.setHeader('Cache-Control', 'private, no-store');
+    const body = req.body || {};
 
-    // 2. طلبات الإضافة (POST)
-    if (req.method === 'POST') {
-      if (type === 'category') {
-        const { name, slug, image } = req.body;
-        const { data, error } = await supabase.from('categories').insert({ name, slug, image }).select().single();
-        if (error) throw error;
-        return res.status(201).json(data);
-      }
-      
-      if (type === 'variant') {
-        const rows = Array.isArray(req.body) ? req.body : [req.body];
-        const { data, error } = await supabase.from('product_variants').insert(rows).select();
-        if (error) throw error;
-        return res.status(201).json(data);
-      }
-      
-      if (type === 'product') {
-        const { name, description, category_id, price, discount, status, featured } = req.body;
-        assertValidPrice(price, discount);
-        const { data, error } = await supabase.from('products').insert({
-          name, description, category_id, price, discount: discount || 0, status: status || 'draft', featured: !!featured,
-        }).select().single();
-        if (error) throw error;
-        return res.status(201).json(data);
-      }
+    if (req.method === 'POST' && type === 'product') {
+      const { data, error } = await supabase.from('products').insert(readProduct(body)).select().single();
+      if (error) throw error;
+      await logEvent(admin, 'product.create', { target: data.name });
+      return res.status(201).json(data);
     }
 
-    // 3. طلبات التحديث (PUT)
     if (req.method === 'PUT') {
       if (type === 'inventory') {
-        const { variant_id, size, stock } = req.body;
-        if (!variant_id || !size) throw new HttpError(400, 'variant_id et size requis');
-        if (!Number.isInteger(Number(stock)) || Number(stock) < 0) throw new HttpError(400, 'Stock invalide');
-
-        const { data: variant, error: verr } = await supabase.from('product_variants').select('id,sizes,color_name,product_id').eq('id', Number(variant_id)).single();
+        const size = text(body.size, 20), stock = Number(body.stock);
+        if (!Number(body.variant_id) || !size) throw new HttpError(400, 'variant_id et size requis');
+        if (!validStock(stock)) throw new HttpError(400, 'Stock invalide');
+        const { data: variant, error: verr } = await supabase.from('product_variants').select('id,color_name,product_id').eq('id', Number(body.variant_id)).maybeSingle();
         if (verr) throw verr;
-
-        const { data: product } = await supabase.from('products').select('name').eq('id', variant.product_id).single();
-
-        const sizes = Array.isArray(variant.sizes) ? variant.sizes : [];
-        const oldStock = sizes.find(s => s.size === size)?.stock || 0;
-        const updated = sizes.map(s => s.size === size ? { ...s, stock: Number(stock) } : s);
-        if (!updated.some(s => s.size === size)) updated.push({ size, stock: Number(stock) });
-
-        const { error: uerr } = await supabase.from('product_variants').update({ sizes: updated }).eq('id', variant.id);
-        if (uerr) throw uerr;
-
-        await supabase.from('stock_logs').insert({
-          variant_id: variant.id, product_name: product?.name || '', color_name: variant.color_name || '',
-          size, old_stock: oldStock, new_stock: Number(stock), change_type: 'manual',
-        });
-        return res.status(200).json({ ok: true });
+        if (!variant) throw new HttpError(404, 'Couleur introuvable');
+        const { data: product } = await supabase.from('products').select('name').eq('id', variant.product_id).maybeSingle();
+        const r = await setStock(variant.id, size, stock, validStock(body.expected) ? body.expected : undefined);
+        if (r.before !== r.after) {
+          await logStock([{ variant_id: variant.id, product_name: product?.name || '', color_name: variant.color_name || '', size, old_stock: r.before, new_stock: r.after }], 'manual');
+        }
+        return res.status(200).json({ ok: true, stock: r.after });
       }
 
       if (type === 'variant') {
-        const { product_id, variants } = req.body;
-        const pid = Number(product_id);
-        if (!pid || !Array.isArray(variants) || !variants.length) throw new HttpError(400, 'Ajoutez au moins une couleur');
+        const pid = Number(body.product_id);
+        if (!pid || !Array.isArray(body.variants) || !body.variants.length) throw new HttpError(400, 'Ajoutez au moins une couleur');
+        const wanted = body.variants.slice(0, 30).map(v => ({ id: Number(v?.id), row: readVariant(v) }));
 
         // Les couleurs existantes gardent leur id (paniers et commandes y font référence).
         // La suppression vient en dernier : un échec ne fait jamais perdre les couleurs.
         const { data: existing, error: eerr } = await supabase.from('product_variants').select('id').eq('product_id', pid);
         if (eerr) throw eerr;
+        const { data: product } = await supabase.from('products').select('name').eq('id', pid).maybeSingle();
+        if (!product) throw new HttpError(404, 'Produit introuvable');
         const known = new Set(existing.map(v => v.id));
         const kept = [];
-        for (const { id, ...row } of variants) {
-          const values = { ...row, product_id: pid };
-          const { data, error } = known.has(Number(id))
-            ? await supabase.from('product_variants').update(values).eq('id', Number(id)).select().single()
-            : await supabase.from('product_variants').insert(values).select().single();
-          if (error) throw error;
-          kept.push(data);
+        for (const { id, row } of wanted) {
+          if (known.has(id)) {
+            const saved = await saveVariant(id, row);
+            await logStock(saved.moves.map(m => ({ ...m, product_name: product.name })), 'manual');
+            kept.push(saved.row);
+          } else {
+            const { data, error } = await supabase.from('product_variants')
+              .insert({ ...row, product_id: pid, sizes: row.sizes.map(({ size, stock }) => ({ size, stock })) }).select().single();
+            if (error) throw error;
+            kept.push(data);
+          }
         }
         const removed = [...known].filter(vid => !kept.some(v => v.id === vid));
         if (removed.length) {
@@ -252,32 +265,28 @@ export default async function handler(req, res) {
       }
 
       if (type === 'product') {
-        const { id, name, description, category_id, price, discount, status, featured } = req.body;
-        assertValidPrice(price, discount);
-        const { data, error } = await supabase.from('products').update({
-          name, description, category_id, price, discount, status, featured,
-        }).eq('id', id).select().single();
+        const values = readProduct(body);
+        const { data: old } = await supabase.from('products').select('*').eq('id', Number(body.id)).maybeSingle();
+        if (!old) throw new HttpError(404, 'Produit introuvable');
+        const { data, error } = await supabase.from('products').update(values).eq('id', old.id).select().single();
         if (error) throw error;
+        const detail = {};
+        for (const k of ['price', 'discount', 'status']) if (String(old[k]) !== String(values[k])) detail[k] = [old[k], values[k]];
+        await logEvent(admin, 'product.update', { target: data.name, detail });
         return res.status(200).json(data);
       }
     }
 
-    // 4. طلبات الحذف (DELETE)
-    if (req.method === 'DELETE') {
-      const id = req.query.id || req.body?.id;
-      
-      if (type === 'variant') {
-        const { error } = await supabase.from('product_variants').delete().eq('id', Number(id));
-        if (error) throw error;
-        return res.status(200).json({ ok: true });
-      }
-      
-      if (type === 'product') {
-        await supabase.from('product_variants').delete().eq('product_id', Number(id));
-        const { error } = await supabase.from('products').delete().eq('id', Number(id));
-        if (error) throw error;
-        return res.status(200).json({ ok: true });
-      }
+    if (req.method === 'DELETE' && type === 'product') {
+      const id = Number(req.query.id);
+      const { data: old } = await supabase.from('products').select('name').eq('id', id).maybeSingle();
+      if (!old) throw new HttpError(404, 'Produit introuvable');
+      const { error: verr } = await supabase.from('product_variants').delete().eq('product_id', id);
+      if (verr) throw verr;
+      const { error } = await supabase.from('products').delete().eq('id', id);
+      if (error) throw error;
+      await logEvent(admin, 'product.delete', { target: old.name });
+      return res.status(200).json({ ok: true });
     }
 
     res.status(405).json({ error: 'Method not allowed' });

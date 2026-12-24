@@ -1,82 +1,109 @@
-import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { motion } from 'framer-motion';
-import { Plus, Pencil, Trash2, Search, Package } from 'lucide-react';
-import PhotoOptimizer from '../../components/admin/PhotoOptimizer';
-import PhotoCleanup from '../../components/admin/PhotoCleanup';
+import { useCallback, useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Copy, ExternalLink, Package, Pencil, Plus, Trash2 } from 'lucide-react';
 import AdminShell from '../../components/admin/AdminShell';
+import PhotoCleanup from '../../components/admin/PhotoCleanup';
+import PhotoOptimizer from '../../components/admin/PhotoOptimizer';
+import { buttonLook, Chips, Empty, IconBtn, Notice, PageHead, SearchBox, useConfirm, type Msg } from '../../components/admin/ui';
 import Spinner from '../../components/customer/Spinner';
 import { ProductsAPI } from '../../lib/api';
+import { adminError, da } from '../../lib/admin';
 import { effectivePrice } from '../../lib/cart';
+import { categoryAr, useLang } from '../../lib/i18n';
 import type { Product } from '../../lib/types';
 
-export default function AdminProducts() {
-  const [products, setProducts] = useState<Product[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [q, setQ] = useState('');
-  const [err, setErr] = useState('');
-  const refresh = () => { setLoading(true); ProductsAPI.getProducts().then(setProducts).catch(e => setErr(e.message)).finally(() => setLoading(false)); };
-  useEffect(() => { refresh(); }, []);
+type Show = 'all' | 'active' | 'draft' | 'out' | 'promo';
+const tests: Record<Show, (p: Product) => boolean> = {
+  all: () => true, active: p => p.status === 'active', draft: p => p.status === 'draft', out: p => !p.in_stock, promo: p => Number(p.discount) > 0,
+};
 
-  const del = async (id: number) => {
-    if (!confirm('Supprimer ce produit ?')) return;
-    await ProductsAPI.deleteProduct(id);
-    refresh();
+export default function AdminProducts() {
+  const { t } = useLang();
+  const navigate = useNavigate();
+  const [dialog, ask] = useConfirm();
+  const [products, setProducts] = useState<Product[] | null>(null);
+  const [q, setQ] = useState('');
+  const [show, setShow] = useState<Show>('all');
+  const [busy, setBusy] = useState(0);
+  const [msg, setMsg] = useState<Msg>(null);
+
+  const refresh = useCallback(() => ProductsAPI.getProducts().then(setProducts).catch(e => setMsg({ ok: false, text: adminError(e) })), []);
+  useEffect(() => { refresh(); }, [refresh]);
+
+  const run = async (id: number, action: () => Promise<unknown>, done: string) => {
+    setBusy(id); setMsg(null);
+    try { await action(); await refresh(); setMsg({ ok: true, text: done }); } catch (e) { setMsg({ ok: false, text: adminError(e) }); }
+    setBusy(0);
   };
 
-  const filtered = products.filter(p => p.name.toLowerCase().includes(q.toLowerCase()));
+  // On relit la fiche complète : la liste peut dater, et rien ne doit être écrasé.
+  const setStatus = (p: Product, status: Product['status']) => run(p.id, async () => {
+    const { product } = await ProductsAPI.getProductById(p.id);
+    await ProductsAPI.updateProduct({ ...product, status });
+  }, status === 'active' ? t(`« ${p.name} » est en ligne.`, `«${p.name}» معروض الآن في المتجر.`) : t(`« ${p.name} » n’est plus visible dans la boutique.`, `أُخفي «${p.name}» من المتجر.`));
+
+  const remove = async (p: Product) => {
+    const ok = await ask({
+      title: t('Supprimer ce produit ?', 'حذف هذا المنتج؟'), action: t('Supprimer', 'حذف نهائي'), danger: true,
+      text: <>
+        <p><b><bdi>{p.name}</bdi></b></p>
+        <p className="mt-2">{t('Le produit, ses couleurs et son stock seront supprimés définitivement. Les anciennes commandes restent.', 'سيُحذف المنتج وألوانه ومخزونه نهائيًا. تبقى الطلبات القديمة كما هي.')}</p>
+        {p.status === 'active' && <p className="mt-2">{t('Pour le retirer seulement de la boutique, désactivez plutôt « En ligne ».', 'إن أردت إخفاءه فقط، أوقف زر «معروض» بدل الحذف.')}</p>}
+      </>,
+    });
+    if (ok) await run(p.id, () => ProductsAPI.deleteProduct(p.id), t('Produit supprimé.', 'حُذف المنتج.'));
+  };
+
+  const found = (products || []).filter(p => p.name.toLowerCase().includes(q.trim().toLowerCase()));
+  const list = found.filter(tests[show]);
+  const names: Record<Show, string> = { all: t('Tous', 'الكل'), active: t('En ligne', 'معروض'), draft: t('Brouillons', 'مخفي'), out: t('Épuisés', 'نفد'), promo: t('En promotion', 'عليه تخفيض') };
 
   return (
-    <AdminShell title="Produits">
-      <div className="flex items-center justify-between mb-4">
-        <div>
-          <h1 className="font-serif text-2xl">Produits</h1>
-          {!loading && <p className="text-xs text-ink/40 mt-0.5">{filtered.length} produit{filtered.length > 1 ? 's' : ''}</p>}
-        </div>
-        <Link to="/admin/products/new" className="tap w-10 h-10 rounded-full bg-burgundy text-white flex items-center justify-center shadow-lift shrink-0"><Plus size={20} /></Link>
-      </div>
+    <AdminShell title={t('Produits', 'المنتجات')}>
+      <PageHead title={t('Produits', 'المنتجات')}>
+        <Link to="/admin/products/new" className={buttonLook('main', true)}><Plus size={17} aria-hidden /> {t('Ajouter un produit', 'إضافة منتج')}</Link>
+      </PageHead>
       <PhotoOptimizer onDone={refresh} />
       <PhotoCleanup />
-      <div className="relative mb-4 lg:max-w-sm">
-        <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-ink/40" />
-        <input value={q} onChange={e => setQ(e.target.value)} placeholder="Rechercher..."
-          className="w-full h-11 pl-10 pr-4 rounded-xl border border-bordergray bg-white text-sm focus:border-burgundy outline-none" />
+      <div className="space-y-3 mb-4">
+        <SearchBox value={q} onChange={setQ} label={t('Chercher un produit', 'ابحث عن منتج')} />
+        <Chips label={t('Filtrer', 'تصفية')} value={show} onChange={setShow} options={(Object.keys(tests) as Show[]).map(id => ({ id, label: names[id], count: found.filter(tests[id]).length }))} />
       </div>
-      {loading ? <Spinner className="py-20" /> : err ? <p className="text-rose text-sm text-center py-20">{err}</p> : filtered.length === 0 ? (
-        <div className="bg-white rounded-2xl p-10 text-center shadow-soft"><p className="text-sm text-ink/40">Aucun produit</p></div>
-      ) : (
-        // Liste (une ligne par produit) — plus facile à parcourir/rechercher qu'une grille de
-        // photos. Sur grand écran, deux colonnes pour profiter de la largeur sans perdre la
-        // lisibilité de la ligne.
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5">
-          {filtered.map((p, i) => {
-            const fp = effectivePrice(Number(p.price), Number(p.discount || 0));
-            const cp = p as any;
-            return (
-              <motion.div key={p.id} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i, 12) * 0.02 }}
-                className="bg-white rounded-2xl p-3 shadow-soft flex items-center gap-3">
-                <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-xl overflow-hidden bg-softgray shrink-0">
-                  {cp.cover_image ? <img src={cp.cover_image} className="w-full h-full object-cover" /> : <Package size={20} className="m-auto mt-5 text-ink/20" />}
+      <Notice msg={msg} onClose={() => setMsg(null)} />
+      {!products ? !msg && <Spinner className="py-20" /> : !list.length ? <Empty>{t('Aucun produit ici', 'لا يوجد منتج هنا')}</Empty> : (
+        <ul className="grid gap-3 lg:grid-cols-2">
+          {list.map(p => (
+            <li key={p.id} className="bg-white rounded-[20px] border border-bordergray/70 shadow-soft p-3">
+              <div className="flex gap-3">
+                <Link to={`/admin/products/${p.id}/edit`} className="w-20 h-20 shrink-0 rounded-[16px] overflow-hidden bg-lavender flex items-center justify-center text-burgundy/40">
+                  {p.cover_image ? <img src={p.cover_image} alt="" loading="lazy" className="w-full h-full object-cover" /> : <Package size={24} />}
+                </Link>
+                <div className="flex-1 min-w-0">
+                  <p className="font-semibold truncate"><bdi>{p.name}</bdi></p>
+                  <p className="text-sm text-ink/70 truncate">{t(p.category_name || '', categoryAr(p.category_name))}</p>
+                  <p className="mt-1 flex flex-wrap items-baseline gap-x-2 text-[15px]">
+                    <b className="text-burgundy"><bdi>{da(effectivePrice(Number(p.price), Number(p.discount || 0)))}</bdi></b>
+                    {Number(p.discount) > 0 && <><s className="text-sm text-ink/60"><bdi>{da(Number(p.price))}</bdi></s><bdi className="text-sm font-semibold text-rose">-{p.discount}%</bdi></>}
+                    {!p.in_stock && <span className="text-sm font-semibold text-rose">{t('Épuisé', 'نفد')}</span>}
+                  </p>
                 </div>
-                <div className="min-w-0 flex-1">
-                  <p className="font-serif text-[15px] truncate">{p.name}</p>
-                  <div className="flex items-center gap-2 mt-1 flex-wrap">
-                    <span className="text-sm text-burgundy font-semibold">{fp.toFixed(0)} DA</span>
-                    {Number(p.discount) > 0 && <span className="text-[10px] text-ink/40 line-through">{Number(p.price).toFixed(0)}</span>}
-                    <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${p.status === 'active' ? 'bg-green-100 text-green-700' : 'bg-softgray text-ink/50'}`}>
-                      {p.status === 'active' ? 'Actif' : 'Brouillon'}
-                    </span>
-                  </div>
-                </div>
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <Link to={`/admin/products/${p.id}/edit`} className="tap w-9 h-9 rounded-full flex items-center justify-center text-ink/50 hover:bg-softgray"><Pencil size={16} /></Link>
-                  <button onClick={() => del(p.id)} className="tap w-9 h-9 rounded-full flex items-center justify-center text-ink/40 hover:bg-rose/10 hover:text-rose"><Trash2 size={16} /></button>
-                </div>
-              </motion.div>
-            );
-          })}
-        </div>
+              </div>
+              <div className="mt-2 pt-2 border-t border-bordergray flex items-center">
+                <button type="button" role="switch" aria-checked={p.status === 'active'} disabled={busy === p.id} onClick={() => setStatus(p, p.status === 'active' ? 'draft' : 'active')}
+                  className="tap h-11 flex items-center gap-2.5 text-sm font-semibold disabled:opacity-50 me-auto">
+                  <span className={`w-11 h-6.5 rounded-full p-[3px] transition-colors ${p.status === 'active' ? 'bg-burgundy' : 'bg-ink/25'}`}><span className={`block w-5 h-5 rounded-full bg-white transition-transform ${p.status === 'active' ? 'ltr:translate-x-[18px] rtl:-translate-x-[18px]' : ''}`} /></span>
+                  {p.status === 'active' ? t('En ligne', 'معروض') : t('Masqué', 'مخفي')}
+                </button>
+                {p.status === 'active' && <IconBtn label={t('Voir dans la boutique', 'عرض في المتجر')} icon={ExternalLink} onClick={() => window.open(`/product/${p.id}`, '_blank', 'noopener')} />}
+                <IconBtn label={t('Dupliquer', 'نسخ المنتج')} icon={Copy} onClick={() => navigate(`/admin/products/new?from=${p.id}`)} />
+                <IconBtn label={t('Modifier', 'تعديل')} icon={Pencil} onClick={() => navigate(`/admin/products/${p.id}/edit`)} />
+                <IconBtn label={t('Supprimer', 'حذف')} icon={Trash2} disabled={busy === p.id} onClick={() => remove(p)} className="hover:text-rose hover:bg-rose/5" />
+              </div>
+            </li>
+          ))}
+        </ul>
       )}
+      {dialog}
     </AdminShell>
   );
 }

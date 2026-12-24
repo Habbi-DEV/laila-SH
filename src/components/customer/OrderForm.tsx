@@ -86,7 +86,7 @@ export default function OrderForm({ items, productsTotal, onNoItems, onDone, onR
         city: communes.find(c => c.id === Number(commune))?.name || '',
         commune_id: Number(commune), items,
         wilaya_id: Number(wilayaId), wilaya_name: selected!.name,
-        delivery_type: delivery, payment_method: 'cod',
+        delivery_type: delivery, payment_method: 'cod', shipping_price: shipping!,
       });
       forgetCatalog();
       saveOrderRef({ id: order.id, phone: tel! });
@@ -94,7 +94,9 @@ export default function OrderForm({ items, productsTotal, onNoItems, onDone, onR
       navigate(`/order/${order.id}`, { replace: true });
     } catch (e) {
       forgetCatalog();
-      if (e instanceof ApiError && e.status === 409) onRefused?.(e.data.prices);
+      const shippingChanged = e instanceof ApiError && e.data.code === 'SHIPPING_CHANGED';
+      if (shippingChanged) await OrdersAPI.getWilayas(true).then(setWilayas).catch(() => {});
+      else if (e instanceof ApiError && e.status === 409) onRefused?.(e.data.prices);
       setErr(orderError(e));
       setLoading(false);
     }

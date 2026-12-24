@@ -5,6 +5,7 @@ import { tr } from './i18n';
 export function orderError(e: unknown): string {
   if (!(e instanceof ApiError)) return tr('Une erreur est survenue. Réessayez.', 'حدث خطأ. حاول مرة أخرى.');
   if (e.data.prices) return tr('Le prix vient de changer. Vérifiez le nouveau total, puis confirmez.', 'تغيّر السعر قبل قليل. راجع المجموع الجديد ثم أكّد الطلب.');
+  if (e.data.code === 'SHIPPING_CHANGED') return tr('Le prix de la livraison vient de changer. Vérifiez le nouveau total, puis confirmez.', 'تغيّر سعر التوصيل قبل قليل. راجع المجموع الجديد ثم أكّد الطلب.');
   if (e.data.code === 'OUT_OF_STOCK' || e.data.code === 'UNAVAILABLE') return tr('Cette taille est épuisée, ou la quantité demandée n’est plus disponible. Choisissez une autre taille ou un autre produit.', 'نفد هذا المقاس أو لم تبق الكمية المطلوبة. اختر مقاسًا أو منتجًا آخر.');
   if (e.status === 0) return tr('Pas de connexion Internet. Vérifiez votre réseau, puis réessayez.', 'لا يوجد اتصال بالإنترنت. تحقق من الشبكة ثم حاول مرة أخرى.');
   if (e.status === 403) return tr('Ce numéro ne peut pas commander sur le site. Contactez la boutique.', 'لا يمكن الطلب عبر الموقع بهذا الرقم. تواصل مع المحل.');

@@ -2,6 +2,7 @@ import { test, mock, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import fake, { db, state, seed } from './fake-db.js';
 
+
 mock.module('../api/_utils/db-client.js', { defaultExport: fake });
 const orders = (await import('../api/orders.js')).default;
 const products = (await import('../api/products.js')).default;
@@ -338,8 +339,8 @@ test('chiffre d’affaires : commandes livrées seulement', async () => {
   state.user = ADMIN;
   await setStatus(a.id, 'delivered'); await setStatus(b.id, 'cancelled');
   const { body } = await call(system, 'GET', { type: 'stats' });
-  assert.equal(body.revenue, 5100);
-  assert.equal(body.weekly_sales.at(-1).count, 1);
+  assert.equal(body.period.collected, 4500); // sans la livraison, qui revient au transporteur
+  assert.deepEqual([body.series.length, body.series.at(-1).orders, body.series.at(-1).sales], [7, 1, 4500]);
 });
 
 test('adresse non donnée : la mention « à confirmer » n’est pas envoyée à ZR Express', async t => {

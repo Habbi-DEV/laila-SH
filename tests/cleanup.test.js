@@ -1,3 +1,4 @@
+import { HttpError } from '../api/_utils/http.js';
 import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -21,7 +22,7 @@ mock.module('../api/_utils/db-client.js', { defaultExport: {
     remove: async names => { removed.push(...names); files = files.filter(f => !names.includes(f.name)); return { data: names, error: null }; },
   }) },
 } });
-mock.module('../api/_utils/verify-admin.js', { namedExports: { verifyAdmin: async () => admin } });
+mock.module('../api/_utils/verify-admin.js', { namedExports: { requireAdmin: async () => { if (!admin) throw new HttpError(403, 'refus'); return admin; } } });
 const { default: handler } = await import('../api/upload.js');
 const call = async (method, body) => {
   const res = { setHeader() {}, status(c) { this.code = c; return this; }, json(b) { this.body = b; return this; }, end() { return this; } };
