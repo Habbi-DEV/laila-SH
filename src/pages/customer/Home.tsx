@@ -4,6 +4,7 @@ import { usePageMeta } from '../../lib/usePageMeta';
 import { useLang, categoryAr } from '../../lib/i18n';
 import { catalogError } from '../../lib/orderError';
 import BottomNav from '../../components/customer/BottomNav';
+import Footer from '../../components/customer/Footer';
 import Img from '../../components/customer/Img';
 import ProductCard from '../../components/customer/ProductCard';
 import TopBar from '../../components/customer/TopBar';
@@ -84,6 +85,7 @@ export default function Home() {
               </div>
             )}
           </section>}
+          <Footer />
         </div>
       </main>
       <BottomNav />

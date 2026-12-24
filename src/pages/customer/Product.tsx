@@ -11,6 +11,7 @@ import TrustBoxes from '../../components/customer/TrustBoxes';
 import DeliveryPromise from '../../components/customer/DeliveryPromise';
 import JsonLd from '../../components/customer/JsonLd';
 import Reviews from '../../components/customer/Reviews';
+import Footer from '../../components/customer/Footer';
 import RelatedProducts from '../../components/customer/RelatedProducts';
 import SizeGuide from '../../components/customer/SizeGuide';
 import OrderForm from '../../components/customer/OrderForm';
@@ -275,6 +276,7 @@ export default function ProductPage() {
         </div>
         <Reviews list={reviews} className="mt-9 px-[23px] md:px-0 md:mt-4 md:col-span-2" />
         <RelatedProducts product={product} className="mt-9 px-[23px] md:px-0 md:mt-4 md:col-span-2" />
+        <Footer className="mx-[23px] md:mx-0 md:col-span-2" />
       </main>
       <JsonLd data={{
         '@type': 'Product', name: product.name, description: description || undefined, sku: String(product.id),

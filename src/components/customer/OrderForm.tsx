@@ -233,6 +233,7 @@ export default function OrderForm({ items, productsTotal, onNoItems, onDone, onR
         <li className="flex items-center gap-2"><Banknote size={18} className="text-burgundy shrink-0" /> {t('Paiement en espèces à la livraison, rien à payer maintenant.', 'الدفع نقدًا عند الاستلام، لا تدفع شيئًا الآن.')}</li>
         <li className="flex items-center gap-2"><PhoneCall size={18} className="text-burgundy shrink-0" /> {t('Nous vous appelons d’abord : rien n’est envoyé sans votre accord.', 'نتصل بك أولًا، ولا نرسل شيئًا قبل موافقتك.')}</li>
       </ul>
+      <p className="text-[13px] text-ink/70">{t('En commandant, vous acceptez les', 'بتأكيد الطلب، أنت توافق على')} <a href="/terms" target="_blank" className="inline-block py-1 font-semibold text-burgundy underline underline-offset-2">{t('conditions', 'الشروط والخصوصية')}</a>.</p>
     </form>
   );
 }
