@@ -12,6 +12,8 @@ import Checkout from './pages/customer/Checkout';
 import OrderConfirm from './pages/customer/OrderConfirm';
 import Orders from './pages/customer/Orders';
 import Favorites from './pages/customer/Favorites';
+import About from './pages/customer/About';
+import Terms from './pages/customer/Terms';
 import NotFound from './pages/customer/NotFound';
 
 // L'administration (et Supabase Auth) n'est pas téléchargée par les clientes.
@@ -34,6 +36,8 @@ export default function App() {
           <Route path="/order/:id" element={<OrderConfirm />} />
           <Route path="/favorites" element={<Favorites />} />
           <Route path="/orders" element={<Orders />} />
+          <Route path="/about" element={<About />} />
+          <Route path="/terms" element={<Terms />} />
           <Route path="/admin/*" element={<AdminApp />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
