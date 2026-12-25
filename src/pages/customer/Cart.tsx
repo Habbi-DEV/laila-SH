@@ -8,7 +8,7 @@ import { CartIcon } from '../../components/customer/ProductIcons';
 import QtyPill from '../../components/customer/QtyPill';
 import { usePageMeta } from '../../lib/usePageMeta';
 import { useLang } from '../../lib/i18n';
-import { getCart, updateQty, removeItem, maxQtyOf } from '../../lib/cart';
+import { getCart, updateQty, removeItem, roomFor, MAX_PIECES, MAX_QTY } from '../../lib/cart';
 import { sizeLabel } from '../../lib/sizes';
 import type { CartItem } from '../../lib/types';
 
@@ -29,7 +29,7 @@ export default function Cart() {
 
   return (
     <>
-      <Page>
+      <Page footer={!items.length}>
         <h1 className="text-[24px] font-bold mb-5">{t('Panier', 'سلة المشتريات')}</h1>
         {items.length === 0 ? (
           <Empty icon={<CartIcon />} text={t('Votre panier est vide.', 'السلة فارغة.')}
@@ -54,13 +54,14 @@ export default function Cart() {
                       <button aria-label={t(`Supprimer ${item.name}`, `حذف ${item.name}`)} onClick={() => removeItem(item.key)} className="tap w-11 h-11 -mt-2.5 -me-2 text-[#666] flex items-center justify-center"><Trash2 size={18} /></button>
                     </div>
                     <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-                      <QtyPill qty={item.qty} maxed={item.qty >= maxQtyOf(item)} onLess={() => updateQty(item.key, item.qty - 1)} onMore={() => updateQty(item.key, item.qty + 1)} />
+                      <QtyPill qty={item.qty} maxed={item.qty >= roomFor(item, items)} onLess={() => updateQty(item.key, item.qty - 1)} onMore={() => updateQty(item.key, item.qty + 1)} />
                       <span dir="ltr" className="text-[17px] font-bold text-burgundy whitespace-nowrap">{(item.qty * item.price).toFixed(0)} DA</span>
                     </div>
                   </div>
                 </li>
               ))}
             </ul>
+            {items.some(i => i.qty >= roomFor(i, items)) && <p className="mt-3 text-[13px] text-[#555]">{t(`Maximum ${MAX_PIECES} pièces par commande, ${MAX_QTY} par taille. Pour plus, contactez-nous sur WhatsApp.`, `الحد الأقصى ${MAX_PIECES} قطع في الطلب، و${MAX_QTY} من كل مقاس. لكمية أكبر، راسلنا على واتساب.`)}</p>}
             <div className="mt-5 space-y-2 text-[15px] text-[#555]">
               <div className="flex justify-between gap-3"><span>{t('Livraison', 'التوصيل')}</span><span className="text-[13px]">{t('Affichée après le choix de la wilaya', 'يظهر بعد اختيار الولاية')}</span></div>
               <div className="flex justify-between items-baseline gap-3 text-black font-bold"><span>{t('Total hors livraison', 'المجموع دون التوصيل')}</span><span dir="ltr" className="text-[22px] text-burgundy">{total.toFixed(0)} DA</span></div>

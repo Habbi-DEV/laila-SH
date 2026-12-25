@@ -1,6 +1,6 @@
 // Mini Supabase en mémoire : uniquement les opérations utilisées par /api.
 export const db = {};
-export const state = { user: null, failInsert: null };
+export const state = { user: null, failInsert: null, failRpc: false, hits: {} };
 const clone = v => structuredClone(v);
 
 class Query {
@@ -8,7 +8,7 @@ class Query {
   select(_c, o = {}) { this.returning = true; this.head = o.head; this.count = o.count; return this; }
   insert(v) { this.op = 'insert'; this.v = v; return this; }
   update(v) { this.op = 'update'; this.v = v; return this; }
-  upsert(v, { onConflict }) { this.op = 'upsert'; this.v = v; this.key = onConflict; return this; }
+  upsert(v, { onConflict, ignoreDuplicates }) { this.op = 'upsert'; this.v = v; this.key = onConflict; this.skip = ignoreDuplicates; return this; }
   delete() { this.op = 'delete'; return this; }
   eq(k, v) { this.f.push(r => (r[k] !== null && typeof r[k] === 'object' ? JSON.stringify(r[k]) === v : r[k] === v)); return this; }
   neq(k, v) { this.f.push(r => r[k] !== v); return this; }
@@ -31,7 +31,7 @@ class Query {
     if (this.op === 'insert') hit = [this.v].flat().map(add);
     else if (this.op === 'upsert') {
       const cur = rows.find(r => r[this.key] === this.v[this.key]);
-      hit = [cur ? Object.assign(cur, clone(this.v)) : add(this.v)];
+      hit = cur && this.skip ? [] : [cur ? Object.assign(cur, clone(this.v)) : add(this.v)];
     } else {
       hit = rows.filter(r => this.f.every(f => f(r)));
       if (this.op === 'update') hit.forEach(r => Object.assign(r, clone(this.v)));
@@ -51,12 +51,19 @@ class Query {
 
 export default {
   from: t => new Query(t),
+  // Comme public.take_hit : un compteur commun à tous les serveurs.
+  rpc: async (name, { p_key, p_max }) => {
+    if (state.failRpc) return { data: null, error: { message: 'boom' } };
+    const n = (state.hits[p_key] ||= []);
+    if (n.length >= p_max) return { data: false, error: null };
+    n.push(1); return { data: true, error: null };
+  },
   auth: { getUser: async () => ({ data: { user: state.user }, error: null }) },
 };
 
 export function seed() {
   for (const k of Object.keys(db)) delete db[k];
-  state.user = null; state.failInsert = null;
+  state.user = null; state.failInsert = null; state.failRpc = false; state.hits = {};
   Object.assign(db, {
     wilayas: [{ id: 16, code: '16', name: 'Alger', home_shipping_price: 600, desk_shipping_price: 500 }],
     communes: [{ id: 1, wilaya_id: 16, name: 'Bab Ezzouar' }, { id: 2, wilaya_id: 31, name: 'Oran' }],

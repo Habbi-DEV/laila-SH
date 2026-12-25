@@ -78,8 +78,7 @@ test('prix falsifié : refusé, aucun effet', async () => {
 
 test('quantités et articles invalides', async () => {
   for (const o of [{ qty: -1 }, { qty: 0 }, { qty: 1.5 }, { qty: 11 }]) assert.equal((await place({ items: [line(o)] })).code, 400);
-  assert.equal((await place({ items: [line({ qty: 6 })] })).code, 409);
-  assert.equal((await place({ items: [line({ qty: 3 }), line({ qty: 3 })] })).code, 409);
+  for (const items of [[line({ qty: 3 })], [line({ qty: 2 }), line({ qty: 1 })]]) assert.equal((await place({ items })).body.code, 'TOO_MANY');
   assert.equal((await place({ items: [line({ size: '39' })] })).code, 409);
   assert.equal((await place({ items: [line({ size: '99' })] })).code, 409);
   assert.equal((await place({ items: [line({ productId: 2, variantId: 12, size: 'Unique', price: 100 })] })).code, 409);
@@ -88,10 +87,11 @@ test('quantités et articles invalides', async () => {
 });
 
 test('second article épuisé : le premier est remis en stock', async () => {
-  const r = await place({ items: [line({ qty: 2 }), line({ productId: 3, variantId: 13, size: 'Unique', price: 3000, qty: 3 })] });
+  db.product_variants[2].sizes[0].stock = 1;
+  const r = await place({ items: [line({ qty: 2 }), line({ productId: 3, variantId: 13, size: 'Unique', price: 3000, qty: 2 })] });
   assert.equal(r.code, 409);
   assert.equal(stock(), 5);
-  assert.equal(stock(13), 2);
+  assert.equal(stock(13), 1);
 });
 
 test('commandes simultanées : jamais de survente', async () => {
@@ -121,8 +121,41 @@ test('adresse facultative, commune vérifiée', async () => {
 test('liste noire et rafales de commandes', async () => {
   db.customers.push({ id: 1, phone: '+213 550 99 99 99', is_blacklisted: true });
   assert.equal((await place({ phone: '0550999999' })).code, 403);
-  for (let i = 0; i < 3; i++) assert.equal((await place()).code, 201);
+  for (let i = 0; i < 2; i++) assert.equal((await place()).code, 201);
+  assert.equal((await place()).body.code, 'PENDING_LIMIT');
+  db.orders.forEach(o => { o.status = 'confirmed'; });
+  assert.equal((await place()).code, 201);
+  db.orders.forEach(o => { o.status = 'confirmed'; });
   assert.equal((await place()).code, 429);
+});
+
+test('fausses commandes : le stock ne peut pas être vidé', async () => {
+  db.product_variants[0].sizes = ['36', '37', '38', '39'].map(size => ({ size, stock: 9 }));
+  const r = await place({ items: ['36', '37', '38'].map(size => line({ size, qty: 2 })) });
+  assert.deepEqual([r.code, r.body.code, stock()], [400, 'TOO_MANY', 9]);
+  assert.equal((await place({ items: [line({ size: '36', qty: 2 }), line({ size: '37', qty: 2 }), line()] })).code, 201);
+});
+
+test('même adresse : limite commune, et relais en mémoire si la base ne répond pas', async () => {
+  db.product_variants[0].sizes[0].stock = 99;
+  const send = async (from, i) => {
+    const res = { setHeader() {}, status(c) { this.code = c; return this; }, json(b) { this.body = b; return this; } };
+    await orders({ method: 'POST', query: { type: 'order' }, headers: { 'x-real-ip': from }, body: { customer_name: 'Test', phone: `06${String(i).padStart(8, '0')}`, wilaya_id: 16, commune_id: 1, delivery_type: 'home', items: [line()] } }, res);
+    return res.code;
+  };
+  for (const [from, fail] of [['robot-a', false], ['robot-b', true]]) {
+    state.failRpc = fail;
+    const codes = [];
+    for (let i = 0; i < 21; i++) codes.push(await send(from, i + (fail ? 100 : 0)));
+    assert.deepEqual([codes.filter(c => c === 201).length, codes.at(-1)], [20, 429]);
+  }
+  assert.ok(Object.keys(state.hits).every(k => /^[0-9a-f]{64}$/.test(k))); // ni IP ni téléphone en clair
+});
+
+test('commande du site : ne renomme pas une cliente connue', async () => {
+  db.customers.push({ id: 1, phone: '0550123456', name: 'Amina' });
+  assert.equal((await place({ customer_name: 'Faux Nom' })).code, 201);
+  assert.deepEqual(db.customers.map(c => c.name), ['Amina']);
 });
 
 test('suivi public : téléphone obligatoire, pas de données personnelles', async () => {

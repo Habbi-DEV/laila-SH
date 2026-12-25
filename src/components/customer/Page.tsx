@@ -4,14 +4,14 @@ import BottomNav from './BottomNav';
 import Footer from './Footer';
 import TopBar from './TopBar';
 
-interface Props { children: ReactNode; showBack?: boolean; nav?: boolean; wide?: boolean; langSwitch?: boolean }
+interface Props { children: ReactNode; showBack?: boolean; nav?: boolean; footer?: boolean; wide?: boolean; langSwitch?: boolean }
 
-export default function Page({ children, showBack, nav = true, wide, langSwitch }: Props) {
+export default function Page({ children, showBack, nav = true, footer = true, wide, langSwitch }: Props) {
   const { lang, dir } = useLang();
   return (
     <div className="store min-h-screen bg-white">
       <TopBar showBack={showBack} langSwitch={langSwitch} wide={wide} />
-      <main lang={lang} dir={dir} className={`max-w-md mx-auto px-[23px] pb-32 pt-6 short:pt-4 ${wide ? 'sm:max-w-2xl md:max-w-6xl' : ''}`}>{children}{nav && <Footer />}</main>
+      <main lang={lang} dir={dir} className={`max-w-md mx-auto px-[23px] pb-32 pt-6 short:pt-4 ${wide ? 'sm:max-w-2xl md:max-w-6xl' : ''}`}>{children}{nav && footer && <Footer />}</main>
       {nav && <BottomNav />}
     </div>
   );

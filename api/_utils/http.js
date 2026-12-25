@@ -21,16 +21,5 @@ export function clientIp(req) {
   return String(req.headers['x-real-ip'] || req.headers['x-forwarded-for'] || 'unknown').split(',')[0].trim();
 }
 
-// Limiteur en mémoire, par instance serverless : freine les rafales, ne remplace pas
-// un vrai pare-feu (voir Vercel Firewall).
-const hits = new Map();
-export function rateLimit(key, max, windowMs) {
-  const now = Date.now();
-  if (hits.size > 5000) hits.clear();
-  const recent = (hits.get(key) || []).filter(t => now - t < windowMs);
-  if (recent.length >= max) {
-    throw new HttpError(429, 'Trop de tentatives. Veuillez patienter quelques minutes.');
-  }
-  recent.push(now);
-  hits.set(key, recent);
-}
+// Adresse publique du site. Jamais lue dans la requête : elle est écrite dans des pages mises en cache.
+export const SITE = 'https://lailashoes.com';

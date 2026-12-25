@@ -1,4 +1,5 @@
 import supabase from './_utils/db-client.js';
+import { SITE } from './_utils/http.js';
 import { effectivePrice } from './_utils/pricing.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -7,7 +8,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 // Seuls leurs robots arrivent ici (voir vercel.json) ; les visiteurs reçoivent la boutique.
 export default async function handler(req, res) {
   const id = Number(req.query.id) || 0;
-  const url = `https://${req.headers.host}/product/${id}`;
+  const url = `${SITE}/product/${id}`;
   try {
     const [{ data: p }, { data: variants }] = await Promise.all([
       supabase.from('products').select('*').eq('id', id).eq('status', 'active').maybeSingle(),
@@ -15,7 +16,7 @@ export default async function handler(req, res) {
     ]);
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     if (!p) return res.status(404).send('<!doctype html><title>Produit introuvable — Laila Shoes</title>');
-    const image = (variants || []).find(v => v.is_default)?.images?.[0] || variants?.[0]?.images?.[0] || `https://${req.headers.host}/images/hero-campaign.jpg`;
+    const image = (variants || []).find(v => v.is_default)?.images?.[0] || variants?.[0]?.images?.[0] || `${SITE}/images/hero-campaign.jpg`;
     const title = `${p.name} — ${effectivePrice(Number(p.price), Number(p.discount || 0)).toFixed(0)} DA`;
     const description = (p.description || 'Paiement à la livraison dans toute l’Algérie.').slice(0, 200);
     res.setHeader('Cache-Control', 'public, s-maxage=600');
