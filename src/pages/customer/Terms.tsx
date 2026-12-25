@@ -26,7 +26,9 @@ export default function Terms() {
       t(`ZR Express livre en ${DELIVERY_FR} après la confirmation par téléphone, à domicile ou dans un bureau.`, `توصل ZR Express الطلب ${DELIVERY_AR} بعد تأكيده بالهاتف، إلى المنزل أو إلى المكتب.`),
     ]],
     [t('Échange', 'التبديل'), [
-      t('Si la pointure ne va pas, contactez-nous dans les 24 h après la réception. La livraison de l’échange est à votre charge.', 'إذا لم يناسبك المقاس، تواصل معنا خلال 24 ساعة من الاستلام. توصيل التبديل على حسابك.'),
+      t('Pour un échange, contactez-nous dans les 24 h après la réception.', 'للتبديل، تواصل معنا خلال 24 ساعة من الاستلام.'),
+      t('Si l’erreur vient de nous (article différent de votre commande ou défectueux), nous payons la livraison de l’échange.', 'إذا كان الخطأ منا (منتج مختلف عن طلبك أو فيه عيب)، ندفع نحن توصيل التبديل.'),
+      t('Si la pointure que vous avez choisie ne vous va pas, la livraison de l’échange est à votre charge.', 'إذا لم يناسبك المقاس الذي اخترته، يكون توصيل التبديل على حسابك.'),
     ]],
     [t('Vos données', 'معلوماتك الشخصية'), [
       t('Pour traiter la commande, nous enregistrons votre nom, votre téléphone, votre wilaya, votre commune, votre adresse si vous l’écrivez, et les articles commandés.', 'لتجهيز طلبك نسجّل الاسم ورقم الهاتف والولاية والبلدية، والعنوان إذا كتبته، والمنتجات المطلوبة.'),
@@ -51,7 +53,7 @@ export default function Terms() {
         </section>
       ))}
       <div className="mt-8"><WhatsAppButton message={t('Bonjour, j’ai une question.', 'السلام عليكم، عندي سؤال.')} /></div>
-      <p className="mt-6 text-[13px] text-[#555]">{t('Dernière mise à jour : 24 décembre 2026', 'آخر تحديث: 24 ديسمبر 2026')}</p>
+      <p className="mt-6 text-[13px] text-[#555]">{t('Dernière mise à jour : 25 décembre 2026', 'آخر تحديث: 25 ديسمبر 2026')}</p>
     </Page>
   );
 }
