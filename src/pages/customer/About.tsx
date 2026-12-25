@@ -38,8 +38,8 @@ export default function About() {
         <span className="min-w-0"><b className="block text-[16px]">{t('Sidi Bel Abbès', 'سيدي بلعباس')}</b><span className="block text-[14px] font-semibold text-burgundy">{t('Voir sur Google Maps', 'افتح الموقع في خرائط Google')}</span></span>
       </a>
       <h2 className="mt-9 mb-3 text-[20px] font-bold">{t('Suivez-nous', 'تابعنا')}</h2>
-      <div className="grid grid-cols-2 gap-3">
-        {SOCIAL.map(s => <a key={s.url} href={s.url} target="_blank" rel="noopener noreferrer" className="tap h-12 rounded-full border border-burgundy text-burgundy text-[15px] font-semibold flex items-center justify-center">{t(s.fr, s.ar)}</a>)}
+      <div className="grid grid-cols-3 gap-2">
+        {SOCIAL.map(s => <a key={s.url} href={s.url} target="_blank" rel="noopener noreferrer" className="tap h-12 rounded-full border border-burgundy text-burgundy text-[14px] font-semibold flex items-center justify-center">{t(s.fr, s.ar)}</a>)}
       </div>
       <Link to="/shop" className="tap store-main mt-8 h-12 rounded-full text-[16px] font-semibold flex items-center justify-center">{t('Voir la boutique', 'تصفّح المتجر')}</Link>
       <WhatsAppButton message={t('Bonjour, j’ai une question.', 'السلام عليكم، عندي سؤال.')} />
