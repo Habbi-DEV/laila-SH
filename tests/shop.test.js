@@ -77,7 +77,7 @@ test('livraison offerte : à partir du montant, après le rabais ; retirée, la 
   settings({ free_from: 4500, promos: [{ code: 'DIX', percent: 10, until: '' }] });
   assert.equal((await place({ shipping_price: 0 })).body.total, 4500);
   assert.equal((await place({ shipping_price: 600 })).body.total, 4500); // page ouverte avant l'offre
-  assert.equal((await place({ promo: { code: 'DIX', percent: 10 }, shipping_price: 600 })).body.total, 4050 + 600);
+  assert.equal((await place({ phone: '0770123456', promo: { code: 'DIX', percent: 10 }, shipping_price: 600 })).body.total, 4050 + 600);
   settings({});
   assert.equal((await place({ phone: '0660123456', shipping_price: 0 })).body.code, 'SHIPPING_CHANGED');
 });

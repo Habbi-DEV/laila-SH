@@ -19,7 +19,7 @@ import WhatsAppButton from '../../components/customer/WhatsAppButton';
 import { usePageMeta } from '../../lib/usePageMeta';
 import { ProductDetailSkeleton } from '../../components/customer/Skeleton';
 import { ProductsAPI, ShopAPI } from '../../lib/api';
-import { addToCart, effectivePrice, maxQtyOf } from '../../lib/cart';
+import { addToCart, effectivePrice, maxQtyOf, MAX_PIECES, MAX_QTY } from '../../lib/cart';
 import { toggleFavorite, useFavorites } from '../../lib/favorites';
 import { descriptionIn } from '../../lib/description';
 import { categoryAr, tr, useLang } from '../../lib/i18n';
@@ -28,6 +28,8 @@ import { average } from '../../lib/average';
 import { track } from '../../lib/pixel';
 import { isEu, sizeLabel } from '../../lib/sizes';
 import type { CartItem, Product, ProductVariant, Review } from '../../lib/types';
+
+const qtyLimit = () => tr(`Quantité maximale atteinte : ${MAX_QTY} par taille et ${MAX_PIECES} par commande, selon le stock.`, `وصلت إلى الحد الأقصى: ${MAX_QTY} من كل مقاس و${MAX_PIECES} في الطلب، حسب المتوفر.`);
 
 export default function ProductPage() {
   const { id } = useParams();
@@ -118,7 +120,7 @@ export default function ProductPage() {
   const more = () => {
     if (!item) return askSize();
     if (qty < maxQtyOf(item)) setQty(qty + 1);
-    else setErr(tr('Vous avez atteint la quantité disponible dans cette taille', 'وصلت إلى أقصى كمية متوفرة من هذا المقاس'));
+    else setErr(qtyLimit());
   };
   const less = () => { setErr(''); setQty(Math.max(1, qty - 1)); };
 
@@ -136,7 +138,7 @@ export default function ProductPage() {
 
   const handleAdd = () => {
     if (!item) return askSize();
-    if (!addToCart(item)) { setErr(tr('Vous avez atteint la quantité disponible dans cette taille', 'وصلت إلى أقصى كمية متوفرة من هذا المقاس')); return; }
+    if (!addToCart(item)) { setErr(qtyLimit()); return; }
     track('AddToCart', [item]);
     setAdded(true); setErr('');
     setTimeout(() => setAdded(false), 1800);

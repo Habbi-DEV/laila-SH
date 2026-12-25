@@ -1,6 +1,7 @@
 import supabase from './_utils/db-client.js';
 import { requireAdmin } from './_utils/verify-admin.js';
-import { HttpError, sendError, rateLimit, clientIp } from './_utils/http.js';
+import { HttpError, sendError, clientIp } from './_utils/http.js';
+import { rateLimit } from './_utils/limit.js';
 import { fetchAll, logEvent } from './_utils/events.js';
 import { normalizePhone } from './_utils/phone.js';
 import { findPromo, publicSettings, readSettings, validateSettings } from './_utils/settings.js';
@@ -11,7 +12,7 @@ const CDN = 'public, max-age=0, s-maxage=10';
 
 // Seule une cliente livrée peut donner son avis, une fois par produit. Il attend l'accord de la boutique.
 async function addReview(req) {
-  rateLimit(`review:${clientIp(req)}`, 30, 60 * 60 * 1000);
+  await rateLimit(`review:${clientIp(req)}`, 30, 3600);
   const b = req.body || {};
   const orderId = Number(b.order_id), productId = Number(b.product_id), rating = Number(b.rating), phone = normalizePhone(b.phone);
   if (!Number.isInteger(orderId) || !Number.isInteger(productId) || !phone) throw new HttpError(400, 'Avis invalide.');
@@ -55,7 +56,7 @@ export default async function handler(req, res) {
       return res.status(200).json(data);
     }
     if (req.method === 'POST' && type === 'promo') {
-      rateLimit(`promo:${clientIp(req)}`, 30, 10 * 60 * 1000);
+      await rateLimit(`promo:${clientIp(req)}`, 30, 600);
       const { code, percent } = findPromo(await readSettings(), req.body?.code);
       return res.status(200).json({ code, percent });
     }

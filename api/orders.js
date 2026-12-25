@@ -1,8 +1,9 @@
 import supabase from './_utils/db-client.js';
 import { requireAdmin } from './_utils/verify-admin.js';
 import { fetchAll, logEvent } from './_utils/events.js';
-import { HttpError, sendError, rateLimit, clientIp } from './_utils/http.js';
-import { buildTrustedItems, productsTotal } from './_utils/pricing.js';
+import { HttpError, sendError, clientIp } from './_utils/http.js';
+import { rateLimit } from './_utils/limit.js';
+import { PUBLIC_LIMITS, buildTrustedItems, productsTotal } from './_utils/pricing.js';
 import { reserveStock, releaseStock, logStock } from './_utils/stock.js';
 import { TO_CONFIRM, createZrParcel, getZrLabel, checkZr, isFakeTracking } from './_utils/zrexpress.js';
 import { normalizePhone } from './_utils/phone.js';
@@ -15,8 +16,9 @@ const MERGEABLE = ['pending', 'confirmed'];
 // Illizi, Tindouf, Bordj Badji Mokhtar, Djanet : ZR Express n'y livre pas.
 const CLOSED_WILAYAS = [33, 37, 50, 56];
 const openOnly = wilayas => wilayas.filter(w => !CLOSED_WILAYAS.includes(w.id));
-const HOUR = 60 * 60 * 1000;
+const HOUR = 3600; // secondes
 const MAX_ORDERS_PER_PHONE_PER_HOUR = 3;
+const MAX_PENDING_PER_PHONE = 2;
 
 const text = (v, max) => String(v ?? '').trim().slice(0, max);
 
@@ -119,23 +121,27 @@ async function readDelivery(b) {
 // `admin` : commande saisie par la boutique (téléphone, Instagram…), sans les limites du public.
 async function createOrder(req, admin = null) {
   const b = req.body || {};
-  // Large : les abonnés mobiles partagent souvent une IP. La vraie limite est celle par téléphone.
-  if (!admin) rateLimit(`order:${clientIp(req)}`, 40, HOUR);
+  // Assez large : les abonnés mobiles partagent souvent une IP.
+  if (!admin) await rateLimit(`order:${clientIp(req)}`, 20, HOUR);
   const { phone, customer, shipping } = await readDelivery(b);
 
   if (!admin) {
-    const [blacklist, recent] = await Promise.all([
+    const count = () => supabase.from('orders').select('id', { count: 'exact', head: true }).eq('phone', phone);
+    const [blacklist, recent, pending] = await Promise.all([
       blacklistedPhones(),
-      supabase.from('orders').select('id', { count: 'exact', head: true }).eq('phone', phone)
-        .gte('created_at', new Date(Date.now() - HOUR).toISOString()),
+      count().gte('created_at', new Date(Date.now() - HOUR * 1000).toISOString()),
+      count().eq('status', 'pending'),
     ]);
-    if (recent.error) throw recent.error;
+    for (const r of [recent, pending]) if (r.error) throw r.error;
     if (blacklist.has(phone)) throw new HttpError(403, 'Commande impossible en ligne. Veuillez contacter la boutique.');
+    if ((pending.count || 0) >= MAX_PENDING_PER_PHONE) {
+      throw new HttpError(409, 'Des commandes avec ce numéro attendent déjà notre appel.', { code: 'PENDING_LIMIT' });
+    }
     if ((recent.count || 0) >= MAX_ORDERS_PER_PHONE_PER_HOUR) {
       throw new HttpError(429, 'Plusieurs commandes viennent d’être passées avec ce numéro. Réessayez dans une heure.');
     }
   }
-  let items = await buildTrustedItems(b.items);
+  let items = await buildTrustedItems(b.items, admin ? {} : { limits: PUBLIC_LIMITS });
   // Offres de la boutique en ligne. Une commande saisie à la main garde les prix affichés à l'administrateur.
   if (!admin) {
     let settings = null;
@@ -152,6 +158,8 @@ async function createOrder(req, admin = null) {
     throw new HttpError(409, 'Le prix de la livraison a changé. Vérifiez le total puis confirmez.', { code: 'SHIPPING_CHANGED' });
   }
 
+  // Les comptes plus haut ne voient pas des commandes envoyées au même instant ; ce compteur, si.
+  if (!admin) await rateLimit(`phone:${phone}`, 8, HOUR);
   const moves = await reserveStock(items);
   let order = null;
   try {
@@ -171,7 +179,8 @@ async function createOrder(req, admin = null) {
 
   // Non bloquant : la commande est déjà enregistrée.
   const [{ error: cerr }] = await Promise.all([
-    supabase.from('customers').upsert({ phone, name: customer.customer_name }, { onConflict: 'phone' }),
+    // Une commande du site ne renomme pas une cliente déjà connue.
+    supabase.from('customers').upsert({ phone, name: customer.customer_name }, { onConflict: 'phone', ignoreDuplicates: !admin }),
     admin ? null : notifyOrder(order, shipping, req.headers.host),
   ]);
   if (cerr) console.error('customers upsert', cerr);
@@ -274,7 +283,7 @@ async function updateWilaya(admin, b) {
 
 // Suivi public : il faut le numéro de commande ET le téléphone. Ni nom ni adresse en réponse.
 async function trackOrder(req) {
-  rateLimit(`track:${clientIp(req)}`, 120, 10 * 60 * 1000);
+  await rateLimit(`track:${clientIp(req)}`, 120, 600);
   const id = Number(req.body?.id);
   const phone = normalizePhone(req.body?.phone);
   if (!Number.isInteger(id) || id < 1 || !phone) throw new HttpError(400, 'Indiquez le numéro de commande et le téléphone utilisé.');
