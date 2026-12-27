@@ -37,6 +37,11 @@ export default function Terms() {
       t('Si vous laissez un avis, le prénom et le texte que vous écrivez peuvent être publiés sur le site.', 'إذا كتبت رأيًا، فقد ننشر الاسم والنص اللذين كتبتهما في الموقع.'),
       t('Pour consulter, corriger ou supprimer vos données, écrivez-nous.', 'لمعرفة معلوماتك أو تصحيحها أو حذفها، راسلنا.'),
     ]],
+    [t('Messages et assistant automatique', 'الرسائل والمساعد الآلي'), [
+      t('Sur Messenger, un assistant automatique peut répondre à vos questions. Il se présente dès sa première réponse, et une personne de la boutique prend le relais si vous le demandez.', 'في Messenger قد يرد على أسئلتك مساعد آلي. يعرّف بنفسه في أول رد، ويتولى المحادثة شخص من المتجر إذا طلبت ذلك.'),
+      t('Pour répondre, vos messages passent par Meta et par un service d’intelligence artificielle (Google ou Anthropic). Si une personne doit vous répondre, la boutique en est avertie par Telegram.', 'من أجل الرد، تمر رسائلك عبر Meta وعبر خدمة ذكاء اصطناعي (Google أو Anthropic). إذا احتجت إلى رد من شخص، يصل تنبيه إلى المتجر عبر Telegram.'),
+      t('Nous gardons ces messages 30 jours. Pour les faire supprimer avant, demandez-le dans la conversation ou par WhatsApp. N’y écrivez ni adresse ni numéro de carte : le formulaire suffit.', 'نحتفظ بهذه الرسائل 30 يومًا. لحذفها قبل ذلك، اطلبه في المحادثة أو عبر واتساب. لا تكتب فيها عنوانك ولا رقم بطاقة: الفورم يكفي.'),
+    ]],
     [t('Sur votre téléphone', 'على هاتفك'), [
       t('Le site garde sur votre appareil votre langue, votre panier, vos favoris, et le numéro de vos commandes avec votre téléphone. Vous pouvez les effacer depuis votre navigateur.', 'يحفظ الموقع في جهازك اللغة والسلة والمفضلة وأرقام طلباتك مع رقم هاتفك. يمكنك حذفها من المتصفح.'),
       ...(ads ? [t(`Le site utilise un outil de mesure publicitaire de ${ads}. Il reçoit les pages vues, les produits et le montant de la commande, pas votre nom ni votre téléphone.`, `يستعمل الموقع أداة لقياس الإعلانات من ${ads}. تصلها الصفحات التي زرتها والمنتجات ومبلغ الطلب، ولا نرسل إليها اسمك ولا رقم هاتفك.`)] : []),
@@ -53,7 +58,7 @@ export default function Terms() {
         </section>
       ))}
       <div className="mt-8"><WhatsAppButton message={t('Bonjour, j’ai une question.', 'السلام عليكم، عندي سؤال.')} /></div>
-      <p className="mt-6 text-[13px] text-[#555]">{t('Dernière mise à jour : 25 décembre 2026', 'آخر تحديث: 25 ديسمبر 2026')}</p>
+      <p className="mt-6 text-[13px] text-[#555]">{t('Dernière mise à jour : 27 décembre 2026', 'آخر تحديث: 27 ديسمبر 2026')}</p>
     </Page>
   );
 }

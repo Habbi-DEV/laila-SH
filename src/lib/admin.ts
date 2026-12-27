@@ -90,6 +90,10 @@ const CODES: Record<string, [string, string]> = {
   AI_REFUSED: ['La clé de ce modèle est refusée. Vérifiez-la dans Vercel. Une clé toute neuve demande une minute.', 'المفتاح مرفوض. تحقق منه في Vercel. المفتاح الجديد يحتاج إلى دقيقة ليعمل.'],
   AI_CREDIT: ['Le crédit Claude est épuisé. Rechargez votre compte.', 'انتهى رصيد Claude. أضف رصيدًا إلى حسابك.'],
   AI_BUSY: ['Limite de messages atteinte. Réessayez dans une minute, ou demain si elle revient.', 'وصلت إلى حد الرسائل. حاول بعد دقيقة، وإذا تكرر ذلك فحاول غدًا.'],
+  FB_KEYS: ['Une clé Meta manque dans Vercel.', 'ينقص مفتاح Meta في Vercel.'],
+  FB_TOKEN: ['Facebook refuse la clé de la page. Vérifiez META_PAGE_TOKEN et META_APP_SECRET dans Vercel.', 'Facebook يرفض مفتاح الصفحة. تحقق من META_PAGE_TOKEN وMETA_APP_SECRET في Vercel.'],
+  FB_REFUSED: ['Facebook a refusé la demande. Vérifiez les autorisations de la clé.', 'رفض Facebook الطلب. تحقق من صلاحيات المفتاح.'],
+  FB_DOWN: ['Facebook ne répond pas. Réessayez dans un instant.', 'Facebook لا يرد الآن. حاول بعد قليل.'],
   AI_DOWN: ['Le service ne répond pas. Réessayez dans un instant.', 'الخدمة لا ترد الآن. حاول بعد قليل.'],
   STOCK_CHANGED: ['Le stock vient de changer (une vente, sans doute). Vérifiez la nouvelle valeur puis recommencez.', 'تغيّر المخزون قبل قليل، ربما بسبب بيع. راجع العدد الجديد ثم أعد المحاولة.'],
   ORDER_CHANGED: ['Cette commande vient d’être modifiée ailleurs. Rouvrez-la puis recommencez.', 'عُدِّل هذا الطلب قبل قليل من مكان آخر. افتحه من جديد ثم أعد المحاولة.'],
@@ -198,6 +202,8 @@ export function describeEvent(e: Row): string {
     case 'review.show': return tr(`Avis publié : ${e.target}`, `نُشر رأي ${e.target}`);
     case 'review.hide': return tr(`Avis masqué : ${e.target}`, `أُخفي رأي ${e.target}`);
     case 'review.delete': return tr(`Avis supprimé : ${e.target}`, `حُذف رأي ${e.target}`);
+    case 'messenger.on': return tr(`Assistant allumé sur Messenger : ${e.target}`, `شُغّل البوت في Messenger: ${e.target}`);
+    case 'messenger.off': return tr('Assistant éteint sur Messenger', 'أُوقف البوت في Messenger');
     case 'telegram.off': return tr('Alertes Telegram coupées', 'أُوقفت تنبيهات Telegram');
     default: return e.action;
   }

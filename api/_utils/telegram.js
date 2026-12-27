@@ -90,6 +90,23 @@ export function orderMessage(order, shipping, lang, host) {
   };
 }
 
+// Alerte libre avec un bouton. Ne lève jamais d'erreur.
+export async function notifyText(write, button) {
+  try {
+    const chat = token() && await linkedChat();
+    if (!chat) return false;
+    const lang = chat.lang === 'fr' ? 'fr' : 'ar';
+    await call('sendMessage', {
+      chat_id: chat.chat_id, text: write(lang, (fr, ar) => (lang === 'fr' ? fr : ar)), link_preview_options: { is_disabled: true },
+      reply_markup: { inline_keyboard: [[{ text: button[lang], url: button.url }]] },
+    }, 4000);
+    return true;
+  } catch (err) {
+    console.error('telegram', err.message, err.extra?.reason || '');
+    return false;
+  }
+}
+
 // Ne lève jamais d'erreur et n'attend pas longtemps : la commande est déjà enregistrée.
 export async function notifyOrder(order, shipping, host) {
   try {

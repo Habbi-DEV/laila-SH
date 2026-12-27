@@ -234,11 +234,21 @@ export const ShopAPI = {
 
 export interface AssistantForm { path: string; name: string; color: string; size: string; price: number; image: string }
 export interface AssistantPhoto { path: string; name: string; color: string; price: number; old_price: number | null; image: string }
-export interface AssistantReply { reply: string; form: AssistantForm | null; photos: AssistantPhoto[]; human: boolean; cost: number }
+export interface AssistantReply { reply: string; form: AssistantForm | null; photos: AssistantPhoto[]; note: string; human: boolean; cost: number }
 export const AssistantAPI = {
   status: () => api<{ gemini: boolean; claude: boolean }>('/api/assistant'),
   ask: (model: string, messages: { role: 'user' | 'assistant'; content: string }[]) =>
     api<AssistantReply>('/api/assistant', { method: 'POST', ...jbody({ model, messages }) }),
+};
+
+export interface MessengerStatus {
+  ready: boolean; on: boolean; page?: string | null; model?: string | null; webhook?: string; word?: string;
+  chats?: { id: string; needs_human: boolean; paused: boolean; updated_at: string; last: string }[];
+}
+export const MessengerAPI = {
+  status: () => api<MessengerStatus>('/api/assistant?type=messenger'),
+  act: (body: { action: 'on' | 'off' | 'resume'; model?: string; chat?: string }) =>
+    api<MessengerStatus>('/api/assistant?type=messenger', { method: 'POST', ...jbody(body) }),
 };
 
 export const SystemAPI = {

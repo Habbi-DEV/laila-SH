@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ExternalLink, RotateCcw, Send, UserRound } from 'lucide-react';
 import AdminShell from '../../components/admin/AdminShell';
+import MessengerBot from '../../components/admin/MessengerBot';
 import { Btn, Card, Chips, IconBtn, inputLook, Notice, PageHead, type Msg } from '../../components/admin/ui';
 import Spinner from '../../components/customer/Spinner';
 import { AssistantAPI, type AssistantForm, type AssistantPhoto } from '../../lib/api';
@@ -15,13 +16,9 @@ const MODELS: { id: string; by: Provider; fr: string; ar: string }[] = [
   { id: 'claude-sonnet-5-6', by: 'claude', fr: 'Claude Sonnet', ar: 'Claude Sonnet' },
   { id: 'claude-haiku-5-5', by: 'claude', fr: 'Claude Haiku', ar: 'Claude Haiku' },
 ];
-interface Bubble { role: 'user' | 'assistant'; content: string; form?: AssistantForm | null; photos?: AssistantPhoto[]; human?: boolean }
+interface Bubble { role: 'user' | 'assistant'; content: string; form?: AssistantForm | null; photos?: AssistantPhoto[]; note?: string; human?: boolean }
 
 const SAMPLES = ['سلام، واش كاين من الأحذية؟', 'شحال التوصيل لوهران؟', 'Slm, kayen taille 38?', 'Je veux échanger ma commande'];
-
-// L'assistant doit savoir ce qui est déjà parti sous son message.
-const withSent = (m: Bubble) => m.form ? `${m.content}\n[تم إرسال رابط الفورم]`
-  : m.photos?.length ? `${m.content}\n[تم إرسال صور: ${m.photos.map(p => `${p.name} ${p.color}`).join('، ')}]` : m.content;
 
 export default function AdminAssistant() {
   const { t } = useLang();
@@ -47,8 +44,8 @@ export default function AdminAssistant() {
     const next: Bubble[] = [...chat, { role: 'user', content }];
     setChat(next); setDraft(''); setBusy(true); setMsg(null);
     try {
-      const r = await AssistantAPI.ask(model, next.filter(m => m.content).slice(-30).map(m => ({ role: m.role, content: withSent(m) })));
-      setChat([...next, { role: 'assistant', content: r.reply, form: r.form, photos: r.photos, human: r.human }]);
+      const r = await AssistantAPI.ask(model, next.filter(m => m.content).slice(-30).map(m => ({ role: m.role, content: m.note ? `${m.content}\n${m.note}` : m.content })));
+      setChat([...next, { role: 'assistant', content: r.reply, form: r.form, photos: r.photos, note: r.note, human: r.human }]);
       setSpent(s => ({ cost: s.cost + r.cost, replies: s.replies + 1 }));
     } catch (e) {
       setChat(chat); setDraft(content); // rien n'est perdu : le message revient dans la case
@@ -59,7 +56,7 @@ export default function AdminAssistant() {
 
   return (
     <AdminShell title={t('Réponses intelligentes', 'الرد الذكي')}>
-      <PageHead title={t('Réponses intelligentes', 'الرد الذكي')} text={t('Essai seulement : aucune messagerie n’est reliée. Écrivez comme une cliente.', 'تجربة فقط: لا يوجد أي حساب مربوط. اكتب كأنك زبونة.')} />
+      <PageHead title={t('Réponses intelligentes', 'الرد الذكي')} text={t('Essayez ici : écrivez comme une cliente. Rien n’est envoyé à personne.', 'جرّب هنا: اكتب كأنك زبونة. لا يُرسل شيء إلى أي شخص.')} />
       <Notice msg={msg} onClose={() => setMsg(null)} />
       {!ready && !msg && <Spinner className="py-20" />}
       {ready && !models.length && (
@@ -122,6 +119,7 @@ export default function AdminAssistant() {
             {t('Le formulaire est le vrai : si vous l’envoyez, une vraie commande est créée.', 'الفورم حقيقي: إذا أرسلته، يُسجَّل طلب حقيقي.')}
           </p>
           {free && <p className="text-[13px] text-ink/70">{t('Avec l’offre gratuite, Google peut réutiliser les messages : n’écrivez ni nom ni téléphone d’une vraie cliente.', 'في الخطة المجانية قد تستعمل Google الرسائل لتحسين خدماتها: لا تكتب اسم زبونة حقيقية ولا رقمها.')}</p>}
+          <MessengerBot model={model} modelName={MODELS.find(m => m.id === model)?.fr || ''} free={free} />
         </div>
       )}
     </AdminShell>
