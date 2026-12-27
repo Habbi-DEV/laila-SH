@@ -1,5 +1,5 @@
 import { useEffect, useState, useRef } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { Check, Share2, ShoppingBag } from 'lucide-react';
 import TopBar from '../../components/customer/TopBar';
 import Img from '../../components/customer/Img';
@@ -33,6 +33,9 @@ const qtyLimit = () => tr(`Quantité maximale atteinte : ${MAX_QTY} par taille e
 
 export default function ProductPage() {
   const { id } = useParams();
+  // Lien envoyé à une cliente (/product/5?color=12&size=38) : son choix est déjà fait, le formulaire s'ouvre.
+  const [search] = useSearchParams();
+  const wantedVariant = Number(search.get('color')) || 0, wantedSize = search.get('size') || '';
   const { t, lang, dir } = useLang();
   const [product, setProduct] = useState<Product | null>(null);
   const [variants, setVariants] = useState<ProductVariant[]>([]);
@@ -78,12 +81,13 @@ export default function ProductPage() {
         setProduct(d.product);
         setVariants(d.variants || []);
         track('ViewContent', [{ productId: d.product.id, name: d.product.name, qty: 1, price: effectivePrice(Number(d.product.price), Number(d.product.discount || 0)) }]);
-        const di = (d.variants || []).findIndex((v: ProductVariant) => v.is_default);
-        setSelVariant(di >= 0 ? di : 0);
+        const list: ProductVariant[] = d.variants || [];
+        const wanted = list.findIndex(v => v.id === wantedVariant);
+        setSelVariant(wanted >= 0 ? wanted : Math.max(0, list.findIndex(v => v.is_default)));
       })
       .catch(e => setErr(catalogError(e)))
       .finally(() => setLoading(false));
-  }, [id]);
+  }, [id, wantedVariant]);
 
   useEffect(() => {
     let live = true;
@@ -96,8 +100,13 @@ export default function ProductPage() {
   useEffect(() => {
     setQty(1);
     const sizes = variants[selVariant]?.sizes || [];
-    setSelSize(sizes.length === 1 && Number(sizes[0].stock) > 0 ? sizes[0].size : null);
-  }, [selVariant, variants]);
+    const auto = sizes.length === 1 ? sizes[0].size : variants[selVariant]?.id === wantedVariant ? wantedSize : '';
+    setSelSize(sizes.some(s => s.size === auto && Number(s.stock) > 0) ? auto : null);
+  }, [selVariant, variants, wantedVariant, wantedSize]);
+
+  useEffect(() => {
+    if (product && wantedVariant) formRef.current?.scrollIntoView({ block: 'start' });
+  }, [product, wantedVariant]);
 
   const variant = variants[selVariant];
   const images = variant?.images || [];

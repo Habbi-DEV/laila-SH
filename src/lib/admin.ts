@@ -86,6 +86,11 @@ export function downloadCsv(name: string, rows: Record<string, string | number>[
 // --- Erreurs : le serveur répond en français ---
 
 const CODES: Record<string, [string, string]> = {
+  AI_KEY: ['La clé de ce modèle manque dans Vercel.', 'مفتاح هذا النموذج غير موجود في Vercel.'],
+  AI_REFUSED: ['La clé de ce modèle est refusée. Vérifiez-la dans Vercel. Une clé toute neuve demande une minute.', 'المفتاح مرفوض. تحقق منه في Vercel. المفتاح الجديد يحتاج إلى دقيقة ليعمل.'],
+  AI_CREDIT: ['Le crédit Claude est épuisé. Rechargez votre compte.', 'انتهى رصيد Claude. أضف رصيدًا إلى حسابك.'],
+  AI_BUSY: ['Limite de messages atteinte. Réessayez dans une minute, ou demain si elle revient.', 'وصلت إلى حد الرسائل. حاول بعد دقيقة، وإذا تكرر ذلك فحاول غدًا.'],
+  AI_DOWN: ['Le service ne répond pas. Réessayez dans un instant.', 'الخدمة لا ترد الآن. حاول بعد قليل.'],
   STOCK_CHANGED: ['Le stock vient de changer (une vente, sans doute). Vérifiez la nouvelle valeur puis recommencez.', 'تغيّر المخزون قبل قليل، ربما بسبب بيع. راجع العدد الجديد ثم أعد المحاولة.'],
   ORDER_CHANGED: ['Cette commande vient d’être modifiée ailleurs. Rouvrez-la puis recommencez.', 'عُدِّل هذا الطلب قبل قليل من مكان آخر. افتحه من جديد ثم أعد المحاولة.'],
   ORDER_LOCKED: ['Cette commande est déjà expédiée : elle ne peut plus être modifiée.', 'أُرسل هذا الطلب، ولا يمكن تعديله.'],

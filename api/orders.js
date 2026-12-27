@@ -7,15 +7,13 @@ import { PUBLIC_LIMITS, buildTrustedItems, productsTotal } from './_utils/pricin
 import { reserveStock, releaseStock, logStock } from './_utils/stock.js';
 import { TO_CONFIRM, createZrParcel, getZrLabel, checkZr, isFakeTracking } from './_utils/zrexpress.js';
 import { normalizePhone } from './_utils/phone.js';
+import { CLOSED_WILAYAS, openOnly } from './_utils/wilayas.js';
 import { findPromo, readSettings, withPromo } from './_utils/settings.js';
 import { notifyOrder } from './_utils/telegram.js';
 
 const STATUSES = ['pending', 'confirmed', 'shipped', 'delivered', 'cancelled', 'returned'];
 const RELEASED = ['cancelled', 'returned']; // statuts pour lesquels le stock est rendu
 const MERGEABLE = ['pending', 'confirmed'];
-// Illizi, Tindouf, Bordj Badji Mokhtar, Djanet : ZR Express n'y livre pas.
-const CLOSED_WILAYAS = [33, 37, 50, 56];
-const openOnly = wilayas => wilayas.filter(w => !CLOSED_WILAYAS.includes(w.id));
 const HOUR = 3600; // secondes
 const MAX_ORDERS_PER_PHONE_PER_HOUR = 3;
 const MAX_PENDING_PER_PHONE = 2;

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { BadgePercent, Bell, Boxes, LayoutDashboard, LogOut, Menu, Package, ShieldCheck, ShoppingBag, Store, Truck, Users, X, type LucideIcon } from 'lucide-react';
+import { BadgePercent, Bell, Boxes, LayoutDashboard, LogOut, Menu, MessagesSquare, Package, ShieldCheck, ShoppingBag, Store, Truck, Users, X, type LucideIcon } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { SystemAPI } from '../../lib/api';
 import { da } from '../../lib/admin';
@@ -20,6 +20,7 @@ const NAV: NavItem[] = [
   { to: '/admin/customers', fr: 'Clients', ar: 'الزبائن', icon: Users },
   { to: '/admin/delivery', fr: 'Livraison', ar: 'التوصيل', icon: Truck },
   { to: '/admin/offers', fr: 'Offres et avis', ar: 'العروض والآراء', icon: BadgePercent },
+  { to: '/admin/assistant', fr: 'Réponses intelligentes', ar: 'الرد الذكي', icon: MessagesSquare },
   { to: '/admin/account', fr: 'Sécurité', ar: 'الحماية', icon: ShieldCheck },
 ];
 const TABS = NAV.slice(0, 4);
