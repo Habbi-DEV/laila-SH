@@ -33,7 +33,7 @@ const qtyLimit = () => tr(`Quantité maximale atteinte : ${MAX_QTY} par taille e
 
 export default function ProductPage() {
   const { id } = useParams();
-  // Lien envoyé à une cliente (/product/5?color=12&size=38) : son choix est déjà fait, le formulaire s'ouvre.
+  // Lien envoyé à une cliente (/product/5?color=12&size=38) : son choix est déjà fait, le formulaire s'ouvre. Sans taille, seule la couleur est choisie.
   const [search] = useSearchParams();
   const wantedVariant = Number(search.get('color')) || 0, wantedSize = search.get('size') || '';
   const { t, lang, dir } = useLang();
@@ -105,8 +105,8 @@ export default function ProductPage() {
   }, [selVariant, variants, wantedVariant, wantedSize]);
 
   useEffect(() => {
-    if (product && wantedVariant) formRef.current?.scrollIntoView({ block: 'start' });
-  }, [product, wantedVariant]);
+    if (product && wantedVariant && wantedSize) formRef.current?.scrollIntoView({ block: 'start' });
+  }, [product, wantedVariant, wantedSize]);
 
   const variant = variants[selVariant];
   const images = variant?.images || [];

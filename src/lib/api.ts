@@ -233,7 +233,8 @@ export const ShopAPI = {
 };
 
 export interface AssistantForm { path: string; name: string; color: string; size: string; price: number; image: string }
-export interface AssistantReply { reply: string; form: AssistantForm | null; human: boolean; cost: number }
+export interface AssistantPhoto { path: string; name: string; color: string; price: number; old_price: number | null; image: string }
+export interface AssistantReply { reply: string; form: AssistantForm | null; photos: AssistantPhoto[]; human: boolean; cost: number }
 export const AssistantAPI = {
   status: () => api<{ gemini: boolean; claude: boolean }>('/api/assistant'),
   ask: (model: string, messages: { role: 'user' | 'assistant'; content: string }[]) =>
