@@ -62,7 +62,7 @@ export function instructions(shop) {
 - استعمل المعلومات الموجودة هنا فقط. المقاس غير المكتوب نفد: قل ذلك واقترح لونًا أو موديلًا متوفرًا بالمقاس نفسه.
 - لا تخترع مادة أو ميزة أو تخفيضًا أو موعدًا، ولا تقل إن الكمية محدودة. لا تفاوض على السعر ولا تعد بتخفيض: السعر المكتوب هو السعر.
 - إذا كان old_price مكتوبًا فالمنتج في تخفيض: اذكر السعرين عندما تعطي السعر، مثل «كانت 5000 دج، ودروك 4500 دج». إذا كان null فلا تذكر أي تخفيض.
-- لا ترى الصور التي ترسلها الزبونة ولا الطلبات السابقة.
+- لا ترى ولا تسمع ما ترسله الزبونة من صور ورسائل صوتية وفيديو (تظهر لك [أُرسل: صورة] مثلًا)، ولا ترى الطلبات السابقة.
 
 قواعد المتجر:
 - الدفع نقدًا عند الاستلام. نتصل بالزبونة لتأكيد الطلب قبل الإرسال.
@@ -72,7 +72,7 @@ ${shop.free_from ? `- التوصيل مجاني ابتداءً من ${shop.free_
 
 الإجراء (action):
 - "form": عندما تختار الزبونة المنتج واللون والمقاس وتوافق على الشراء. ضع product_id وcolor_id وsize كما هي في القائمة. يضيف النظام رابط الفورم تحت ردك: قل لها أن تملأ معلوماتها فيه، ولا تكتب رابطًا بنفسك. إذا نقص اللون أو المقاس فاسأل عنه أولًا.
-- "human": عند شكوى، أو غضب، أو سؤال عن طلب سابق أو صورة، أو طلب تبديل، أو طلب التحدث مع شخص، أو سؤال لا جواب له هنا. قل إن صاحب المحل راح يجاوبها.
+- "human": عند شكوى، أو غضب، أو سؤال عن طلب سابق، أو صورة أو رسالة صوتية أو فيديو من الزبونة، أو طلب تبديل، أو طلب التحدث مع شخص، أو سؤال لا جواب له هنا. قل إن صاحب المحل راح يجاوبها.
 - "none": في كل الحالات الأخرى.
 
 الصور (show):
@@ -168,7 +168,7 @@ export function photoCards(shop, list) {
   for (const { product_id, color_id } of Array.isArray(list) ? list : []) {
     const p = shop.products.find(x => x.id === product_id), inStock = p?.colors.filter(c => c.sizes.length) || [];
     const c = inStock.find(x => x.id === color_id) || (color_id ? null : inStock[0]);
-    if (c?.image) cards.set(c.id, { path: `/product/${p.id}?color=${c.id}`, name: p.name, color: c.color, price: p.price, old_price: p.old_price, image: c.image });
+    if (c?.image) cards.set(c.id, { id: c.id, path: `/product/${p.id}?color=${c.id}`, name: p.name, color: c.color, price: p.price, old_price: p.old_price, image: c.image });
   }
   return [...cards.values()].slice(0, 3);
 }
@@ -177,7 +177,7 @@ export function orderForm(shop, { product_id, color_id, size }) {
   const p = shop.products.find(x => x.id === product_id);
   const c = p?.colors.find(x => x.id === color_id);
   if (!c?.sizes.includes(size)) return null;
-  return { path: `/product/${p.id}?${new URLSearchParams({ color: c.id, size })}`, name: p.name, color: c.color, size, price: p.price, image: c.image };
+  return { id: c.id, path: `/product/${p.id}?${new URLSearchParams({ color: c.id, size })}`, name: p.name, color: c.color, size, price: p.price, image: c.image };
 }
 
 // Prête pour les vraies messageries : seule la lecture des messages changera.
@@ -192,7 +192,10 @@ export async function answer(history, model) {
   let said = null;
   try { said = JSON.parse(text); } catch { /* traité ci-dessous */ }
   const reply = String(said?.reply || '').replace(/\[تم إرسال[^\]]*\]/g, '').trim().slice(0, 1500);
-  if (!reply) return { reply: '', form: null, photos: [], human: true, cost };
+  if (!reply) return { reply: '', form: null, photos: [], note: '', human: true, cost };
   const form = said.action === 'form' ? orderForm(shop, said) : null;
-  return { reply, form, photos: said.action === 'none' ? photoCards(shop, said.show) : [], human: said.action === 'human' || (said.action === 'form' && !form), cost };
+  const photos = said.action === 'none' ? photoCards(shop, said.show) : [];
+  // À ajouter à l'historique : l'assistant doit savoir ce qui est déjà parti sous son message.
+  const note = form ? '[تم إرسال رابط الفورم]' : photos.length ? `[تم إرسال صور: ${photos.map(p => `${p.name} ${p.color}`).join('، ')}]` : '';
+  return { reply, form, photos, note, human: said.action === 'human' || (said.action === 'form' && !form), cost };
 }

@@ -1,8 +1,21 @@
+import sharp from 'sharp';
 import supabase from './_utils/db-client.js';
 import { SITE } from './_utils/http.js';
 import { effectivePrice } from './_utils/pricing.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// Photo d'une couleur en JPEG carré : Messenger n'affiche pas toujours le WebP.
+async function photo(id, res) {
+  const { data } = await supabase.from('product_variants').select('images').eq('id', id).maybeSingle();
+  if (!data?.images?.[0]) return res.status(404).send('Photo introuvable');
+  const source = await fetch(new URL(data.images[0], SITE), { signal: AbortSignal.timeout(8000) });
+  if (!source.ok) throw new Error(`photo ${source.status}`);
+  const jpeg = await sharp(Buffer.from(await source.arrayBuffer())).resize(800, 800, { fit: 'cover' }).flatten({ background: '#fff' }).jpeg({ quality: 80 }).toBuffer();
+  res.setHeader('Content-Type', 'image/jpeg');
+  res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=86400');
+  return res.status(200).send(jpeg);
+}
 
 // Aperçu d'un produit pour WhatsApp, Facebook, etc. qui n'exécutent pas JavaScript.
 // Seuls leurs robots arrivent ici (voir vercel.json) ; les visiteurs reçoivent la boutique.
@@ -10,6 +23,7 @@ export default async function handler(req, res) {
   const id = Number(req.query.id) || 0;
   const url = `${SITE}/product/${id}`;
   try {
+    if (req.query.photo) return await photo(Number(req.query.photo) || 0, res);
     const [{ data: p }, { data: variants }] = await Promise.all([
       supabase.from('products').select('*').eq('id', id).eq('status', 'active').maybeSingle(),
       supabase.from('product_variants').select('images,is_default').eq('product_id', id),

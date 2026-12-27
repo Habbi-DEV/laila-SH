@@ -155,7 +155,7 @@ test('photos : articles réels et en stock, prix de la boutique, trois au plus',
   const photos = async () => (await ask('وريلي', 'gemini-helium')).body.photos;
 
   show([[1, 0], [1, 11]]);
-  assert.deepEqual(await photos(), [{ path: '/product/1?color=11', name: db.products.find(p => p.id === 1).name, color: v.color_name, price: price * 0.9, old_price: price, image: '/a.webp' }]);
+  assert.deepEqual(await photos(), [{ id: 11, path: '/product/1?color=11', name: db.products.find(p => p.id === 1).name, color: v.color_name, price: price * 0.9, old_price: price, image: '/a.webp' }]);
   show([[1, 24], [1, 25], [1, 999], [2, 0], [99, 0]]);
   assert.deepEqual(await photos(), []);
   show([[1, 11], [1, 21], [1, 22], [1, 23]]);
