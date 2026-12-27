@@ -14,6 +14,7 @@ import AdminAccount from './Account';
 import AdminCustomers from './Customers';
 import AdminDelivery from './Delivery';
 import AdminOffers from './Offers';
+import AdminAssistant from './Assistant';
 import ResetPassword from './ResetPassword';
 
 // Seule l'administration s'installe comme application : la boutique garde son comportement normal.
@@ -44,6 +45,7 @@ export default function AdminApp() {
         <Route path="customers" element={<AdminRoute><AdminCustomers /></AdminRoute>} />
         <Route path="delivery" element={<AdminRoute><AdminDelivery /></AdminRoute>} />
         <Route path="offers" element={<AdminRoute><AdminOffers /></AdminRoute>} />
+        <Route path="assistant" element={<AdminRoute><AdminAssistant /></AdminRoute>} />
         <Route path="*" element={<NotFound />} />
       </Routes>
     </AuthProvider></MotionConfig>

@@ -232,6 +232,14 @@ export const ShopAPI = {
   deleteReview: (id: number) => api(`/api/shop?type=review&id=${id}`, { method: 'DELETE' }),
 };
 
+export interface AssistantForm { path: string; name: string; color: string; size: string; price: number; image: string }
+export interface AssistantReply { reply: string; form: AssistantForm | null; human: boolean; cost: number }
+export const AssistantAPI = {
+  status: () => api<{ gemini: boolean; claude: boolean }>('/api/assistant'),
+  ask: (model: string, messages: { role: 'user' | 'assistant'; content: string }[]) =>
+    api<AssistantReply>('/api/assistant', { method: 'POST', ...jbody({ model, messages }) }),
+};
+
 export const SystemAPI = {
   getStats: (days: number) => api<Stats>(`/api/system?type=stats&days=${days}`),
   getPending: () => api<{ pending: number }>('/api/system?type=pending'),
