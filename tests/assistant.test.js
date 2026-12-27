@@ -144,3 +144,29 @@ test('Gemini : pannes claires, et une seule nouvelle tentative si le service est
   assert.equal((await ask('a', 'gemini-helium')).body.code, 'AI_DOWN');
   assert.equal(sent.length, 2);
 });
+
+test('photos : articles réels et en stock, prix de la boutique, trois au plus', async () => {
+  db.products.find(p => p.id === 1).discount = 10;
+  const v = db.product_variants.find(x => x.id === 11); v.images = ['/a.webp'];
+  const price = db.products.find(p => p.id === 1).price;
+  for (const id of [21, 22, 23]) db.product_variants.push({ ...v, id, color_name: `C${id}` });
+  db.product_variants.push({ ...v, id: 24, sizes: [{ size: '38', stock: 0 }] }, { ...v, id: 25, images: [] });
+  const show = l => say({ show: l.map(([product_id, color_id]) => ({ product_id, color_id })) });
+  const photos = async () => (await ask('وريلي', 'gemini-helium')).body.photos;
+
+  show([[1, 0], [1, 11]]);
+  assert.deepEqual(await photos(), [{ path: '/product/1?color=11', name: db.products.find(p => p.id === 1).name, color: v.color_name, price: price * 0.9, old_price: price, image: '/a.webp' }]);
+  show([[1, 24], [1, 25], [1, 999], [2, 0], [99, 0]]);
+  assert.deepEqual(await photos(), []);
+  show([[1, 11], [1, 21], [1, 22], [1, 23]]);
+  assert.equal((await photos()).length, 3);
+  say({ show: 'x' });
+  assert.deepEqual(await photos(), []);
+  say({ action: 'human', show: [{ product_id: 1, color_id: 11 }] });
+  assert.deepEqual(await photos(), []);
+});
+
+test('la note interne « envoyé » ne part jamais à la cliente', async () => {
+  say({ reply: 'شوفي هاد الموديلات\n[تم إرسال صور: Escarpin Noir]' });
+  assert.equal((await ask()).body.reply, 'شوفي هاد الموديلات');
+});

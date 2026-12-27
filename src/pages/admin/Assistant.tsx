@@ -3,7 +3,7 @@ import { ExternalLink, RotateCcw, Send, UserRound } from 'lucide-react';
 import AdminShell from '../../components/admin/AdminShell';
 import { Btn, Card, Chips, IconBtn, inputLook, Notice, PageHead, type Msg } from '../../components/admin/ui';
 import Spinner from '../../components/customer/Spinner';
-import { AssistantAPI, type AssistantForm } from '../../lib/api';
+import { AssistantAPI, type AssistantForm, type AssistantPhoto } from '../../lib/api';
 import { adminError, da } from '../../lib/admin';
 import { useLang } from '../../lib/i18n';
 
@@ -15,9 +15,13 @@ const MODELS: { id: string; by: Provider; fr: string; ar: string }[] = [
   { id: 'claude-sonnet-5-6', by: 'claude', fr: 'Claude Sonnet', ar: 'Claude Sonnet' },
   { id: 'claude-haiku-5-5', by: 'claude', fr: 'Claude Haiku', ar: 'Claude Haiku' },
 ];
-interface Bubble { role: 'user' | 'assistant'; content: string; form?: AssistantForm | null; human?: boolean }
+interface Bubble { role: 'user' | 'assistant'; content: string; form?: AssistantForm | null; photos?: AssistantPhoto[]; human?: boolean }
 
 const SAMPLES = ['سلام، واش كاين من الأحذية؟', 'شحال التوصيل لوهران؟', 'Slm, kayen taille 38?', 'Je veux échanger ma commande'];
+
+// L'assistant doit savoir ce qui est déjà parti sous son message.
+const withSent = (m: Bubble) => m.form ? `${m.content}\n[تم إرسال رابط الفورم]`
+  : m.photos?.length ? `${m.content}\n[تم إرسال صور: ${m.photos.map(p => `${p.name} ${p.color}`).join('، ')}]` : m.content;
 
 export default function AdminAssistant() {
   const { t } = useLang();
@@ -43,9 +47,8 @@ export default function AdminAssistant() {
     const next: Bubble[] = [...chat, { role: 'user', content }];
     setChat(next); setDraft(''); setBusy(true); setMsg(null);
     try {
-      // L'assistant doit savoir que le formulaire est déjà parti.
-      const r = await AssistantAPI.ask(model, next.filter(m => m.content).slice(-30).map(m => ({ role: m.role, content: m.form ? `${m.content}\n[تم إرسال رابط الفورم]` : m.content })));
-      setChat([...next, { role: 'assistant', content: r.reply, form: r.form, human: r.human }]);
+      const r = await AssistantAPI.ask(model, next.filter(m => m.content).slice(-30).map(m => ({ role: m.role, content: withSent(m) })));
+      setChat([...next, { role: 'assistant', content: r.reply, form: r.form, photos: r.photos, human: r.human }]);
       setSpent(s => ({ cost: s.cost + r.cost, replies: s.replies + 1 }));
     } catch (e) {
       setChat(chat); setDraft(content); // rien n'est perdu : le message revient dans la case
@@ -85,6 +88,17 @@ export default function AdminAssistant() {
               {chat.map((m, i) => (
                 <div key={i} className={`flex flex-col gap-2 ${m.role === 'user' ? 'items-end' : 'items-start'}`}>
                   {m.content && <p dir="auto" className={`max-w-[85%] rounded-[18px] px-4 py-2.5 text-[15px] leading-6 whitespace-pre-line break-words ${m.role === 'user' ? 'bg-burgundy text-white' : 'bg-lavender text-ink'}`}>{m.content}</p>}
+                  {!!m.photos?.length && (
+                    <div className="w-full grid grid-cols-3 gap-2">
+                      {m.photos.map(p => (
+                        <a key={p.path} href={p.path} target="_blank" rel="noopener noreferrer" className="tap min-w-0 rounded-[16px] border border-bordergray overflow-hidden">
+                          <img src={p.image} alt="" className="w-full aspect-square object-cover bg-lavender" />
+                          <span className="block p-2 text-[13px] leading-5"><b className="line-clamp-2 break-words"><bdi>{p.name}</bdi></b><span className="block text-ink/70"><bdi>{p.color}</bdi></span>
+                            <span className="block font-semibold text-burgundy"><bdi>{da(p.price)}</bdi></span>{p.old_price && <s className="block text-ink/70"><bdi>{da(p.old_price)}</bdi></s>}</span>
+                        </a>
+                      ))}
+                    </div>
+                  )}
                   {m.form && (
                     <a href={m.form.path} target="_blank" rel="noopener noreferrer" className="tap max-w-[85%] rounded-[18px] border border-burgundy/40 p-2.5 flex items-center gap-3">
                       {m.form.image && <img src={m.form.image} alt="" className="w-14 h-14 rounded-[12px] object-cover" />}
