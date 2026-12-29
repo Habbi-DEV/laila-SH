@@ -94,6 +94,11 @@ const CODES: Record<string, [string, string]> = {
   FB_TOKEN: ['Facebook refuse la clé de la page. Vérifiez META_PAGE_TOKEN et META_APP_SECRET dans Vercel.', 'Facebook يرفض مفتاح الصفحة. تحقق من META_PAGE_TOKEN وMETA_APP_SECRET في Vercel.'],
   FB_RIGHTS: ['Cette clé ne permet pas de répondre au nom de la page. Recréez-la dans Meta avec pages_messaging.', 'هذا المفتاح لا يسمح بالرد باسم الصفحة. أنشئه من جديد في Meta مع صلاحية pages_messaging.'],
   FB_REFUSED: ['Facebook a refusé la demande. Vérifiez les autorisations de la clé.', 'رفض Facebook الطلب. تحقق من صلاحيات المفتاح.'],
+  IG_KEYS: ['Une clé Instagram manque dans Vercel.', 'ينقص مفتاح Instagram في Vercel.'],
+  IG_TOKEN: ['Instagram refuse la clé. Refaites INSTAGRAM_TOKEN dans Meta, puis mettez-la dans Vercel.', 'Instagram يرفض المفتاح. أنشئ INSTAGRAM_TOKEN من جديد في Meta ثم ضعه في Vercel.'],
+  IG_RIGHTS: ['Cette clé ne permet pas de lire le compte Instagram. Refaites-la dans Meta.', 'هذا المفتاح لا يسمح بقراءة حساب Instagram. أنشئه من جديد في Meta.'],
+  IG_REFUSED: ['Instagram a refusé la demande. Vérifiez les autorisations de la clé.', 'رفض Instagram الطلب. تحقق من صلاحيات المفتاح.'],
+  IG_DOWN: ['Instagram ne répond pas. Réessayez dans un instant.', 'Instagram لا يرد الآن. حاول بعد قليل.'],
   FB_DOWN: ['Facebook ne répond pas. Réessayez dans un instant.', 'Facebook لا يرد الآن. حاول بعد قليل.'],
   AI_DOWN: ['Le service ne répond pas. Réessayez dans un instant.', 'الخدمة لا ترد الآن. حاول بعد قليل.'],
   STOCK_CHANGED: ['Le stock vient de changer (une vente, sans doute). Vérifiez la nouvelle valeur puis recommencez.', 'تغيّر المخزون قبل قليل، ربما بسبب بيع. راجع العدد الجديد ثم أعد المحاولة.'],
@@ -206,6 +211,9 @@ export function describeEvent(e: Row): string {
     case 'messenger.on': return tr(`Assistant allumé sur Messenger : ${e.target}`, `شُغّل البوت في Messenger: ${e.target}`);
     case 'messenger.delete': return tr('Conversation Messenger supprimée', 'حُذفت محادثة Messenger');
     case 'messenger.off': return tr('Assistant éteint sur Messenger', 'أُوقف البوت في Messenger');
+    case 'instagram.on': return tr(`Assistant allumé sur Instagram : ${e.target}`, `شُغّل البوت في Instagram: ${e.target}`);
+    case 'instagram.delete': return tr('Conversation Instagram supprimée', 'حُذفت محادثة Instagram');
+    case 'instagram.off': return tr('Assistant éteint sur Instagram', 'أُوقف البوت في Instagram');
     case 'telegram.off': return tr('Alertes Telegram coupées', 'أُوقفت تنبيهات Telegram');
     default: return e.action;
   }

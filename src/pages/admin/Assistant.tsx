@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { ExternalLink, RotateCcw, Send, UserRound } from 'lucide-react';
+import { ExternalLink, ImagePlus, RotateCcw, Send, UserRound } from 'lucide-react';
 import AdminShell from '../../components/admin/AdminShell';
 import MessengerBot from '../../components/admin/MessengerBot';
 import { Btn, Card, Chips, IconBtn, inputLook, Notice, PageHead, type Msg } from '../../components/admin/ui';
 import Spinner from '../../components/customer/Spinner';
 import { AssistantAPI, type AssistantForm, type AssistantPhoto } from '../../lib/api';
 import { adminError, da } from '../../lib/admin';
+import { compressImage } from '../../lib/compressImage';
 import { useLang } from '../../lib/i18n';
 
 type Provider = 'gemini' | 'claude';
@@ -16,7 +17,7 @@ const MODELS: { id: string; by: Provider; fr: string; ar: string }[] = [
   { id: 'claude-sonnet-5-6', by: 'claude', fr: 'Claude Sonnet', ar: 'Claude Sonnet' },
   { id: 'claude-haiku-5-5', by: 'claude', fr: 'Claude Haiku', ar: 'Claude Haiku' },
 ];
-interface Bubble { role: 'user' | 'assistant'; content: string; form?: AssistantForm | null; photos?: AssistantPhoto[]; note?: string; human?: boolean }
+interface Bubble { role: 'user' | 'assistant'; content: string; form?: AssistantForm | null; photos?: AssistantPhoto[]; note?: string; human?: boolean; picture?: string }
 
 const SAMPLES = ['سلام، واش كاين من الأحذية؟', 'شحال التوصيل لوهران؟', 'Slm, kayen taille 38?', 'Je veux échanger ma commande'];
 
@@ -30,6 +31,7 @@ export default function AdminAssistant() {
   const [spent, setSpent] = useState({ cost: 0, replies: 0 });
   const [msg, setMsg] = useState<Msg>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => { AssistantAPI.status().then(r => { setReady(r); setModel(MODELS.find(m => r[m.by])?.id || ''); }).catch(e => setMsg({ ok: false, text: adminError(e) })); }, []);
   useEffect(() => { listRef.current?.scrollTo({ top: listRef.current.scrollHeight }); }, [chat, busy]);
@@ -38,12 +40,21 @@ export default function AdminAssistant() {
   const free = MODELS.find(m => m.id === model)?.by === 'gemini';
 
   const reset = () => { setChat([]); setSpent({ cost: 0, replies: 0 }); setMsg(null); };
-  const send = async (raw: string) => {
+  const send = async (raw: string, file?: File) => {
     const content = raw.trim();
-    if (!content || busy) return;
-    const next: Bubble[] = [...chat, { role: 'user', content }];
-    setChat(next); setDraft(''); setBusy(true); setMsg(null);
+    if ((!content && !file) || busy) return;
+    let next: Bubble[] = [...chat, { role: 'user', content }];
+    setDraft(''); setBusy(true); setMsg(null);
     try {
+      if (file) {
+        const { base64, type } = await compressImage(file);
+        const picture = `data:${type};base64,${base64}`;
+        setChat([...chat, { role: 'user', content, picture }]);
+        const seen = await AssistantAPI.photo(model, base64);
+        setSpent(s => ({ ...s, cost: s.cost + seen.cost }));
+        next = [...chat, { role: 'user', content: [content, '[أُرسل: صورة]', seen.note].filter(Boolean).join('\n'), picture }]; // exactement ce que lit l'assistant sur Messenger
+      }
+      setChat(next);
       const r = await AssistantAPI.ask(model, next.filter(m => m.content).slice(-30).map(m => ({ role: m.role, content: m.note ? `${m.content}\n${m.note}` : m.content })));
       setChat([...next, { role: 'assistant', content: r.reply, form: r.form, photos: r.photos, note: r.note, human: r.human }]);
       setSpent(s => ({ cost: s.cost + r.cost, replies: s.replies + 1 }));
@@ -84,7 +95,8 @@ export default function AdminAssistant() {
               )}
               {chat.map((m, i) => (
                 <div key={i} className={`flex flex-col gap-2 ${m.role === 'user' ? 'items-end' : 'items-start'}`}>
-                  {m.content && <p dir="auto" className={`max-w-[85%] rounded-[18px] px-4 py-2.5 text-[15px] leading-6 whitespace-pre-line break-words ${m.role === 'user' ? 'bg-burgundy text-white' : 'bg-lavender text-ink'}`}>{m.content}</p>}
+                  {m.picture && <img src={m.picture} alt={t('Photo envoyée', 'الصورة المرسلة')} className="w-40 max-w-[60%] rounded-[18px] border border-bordergray" />}
+                  {m.content && <p dir="auto" className={`max-w-[85%] rounded-[18px] px-4 py-2.5 text-[15px] leading-6 whitespace-pre-line break-words ${m.role === 'user' ? 'bg-burgundy text-white' : 'bg-lavender text-ink'}`}>{m.picture ? m.content.replace('[أُرسل: صورة]', '').replace(/ \(product_id[^)]*\)/g, '').trim() || '…' : m.content}</p>}
                   {!!m.photos?.length && (
                     <div className="w-full grid grid-cols-3 gap-2">
                       {m.photos.map(p => (
@@ -110,6 +122,8 @@ export default function AdminAssistant() {
             </div>
             <form onSubmit={e => { e.preventDefault(); send(draft); }} className="flex items-center gap-2 border-t border-bordergray pt-3">
               <input dir="auto" value={draft} maxLength={1000} onChange={e => setDraft(e.target.value)} aria-label={t('Votre message', 'رسالتك')} placeholder={t('Écrivez comme une cliente', 'اكتب كأنك زبونة')} className={`${inputLook} min-w-0`} />
+              <input ref={fileRef} type="file" accept="image/*" hidden onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) send(draft, f); }} />
+              <IconBtn label={t('Envoyer une photo', 'إرسال صورة')} icon={ImagePlus} disabled={busy} onClick={() => fileRef.current?.click()} />
               <Btn type="submit" tone="main" disabled={busy || !draft.trim()} aria-label={t('Envoyer', 'إرسال')} className="px-4!"><Send size={18} aria-hidden className="rtl:-scale-x-100" /></Btn>
               <IconBtn label={t('Nouvelle conversation', 'محادثة جديدة')} icon={RotateCcw} disabled={busy || !chat.length} onClick={reset} />
             </form>
@@ -119,7 +133,7 @@ export default function AdminAssistant() {
             {t('Le formulaire est le vrai : si vous l’envoyez, une vraie commande est créée.', 'الفورم حقيقي: إذا أرسلته، يُسجَّل طلب حقيقي.')}
           </p>
           {free && <p className="text-[13px] text-ink/70">{t('Avec l’offre gratuite, Google peut réutiliser les messages : n’écrivez ni nom ni téléphone d’une vraie cliente.', 'في الخطة المجانية قد تستعمل Google الرسائل لتحسين خدماتها: لا تكتب اسم زبونة حقيقية ولا رقمها.')}</p>}
-          <MessengerBot model={model} modelName={MODELS.find(m => m.id === model)?.fr || ''} free={free} />
+          {(['messenger', 'instagram'] as const).map(c => <MessengerBot key={c} channel={c} model={model} modelName={MODELS.find(m => m.id === model)?.fr || ''} free={free} />)}
         </div>
       )}
     </AdminShell>

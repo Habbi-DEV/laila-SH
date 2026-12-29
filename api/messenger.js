@@ -1,7 +1,7 @@
 import { waitUntil } from '@vercel/functions';
-import { goodSignature, goodWord, replyAll, save } from './_utils/messenger.js';
+import { goodWord, isFrom, replyAll, save, signedBy } from './_utils/messenger.js';
 
-// Adresse appelée par Meta. Format « web » : la signature se vérifie sur le texte exact reçu.
+// Adresse appelée par Meta, pour Messenger et pour Instagram. Format « web » : la signature se vérifie sur le texte exact reçu.
 export function GET(request) {
   const q = new URL(request.url).searchParams;
   if (q.get('hub.mode') !== 'subscribe' || !goodWord(q.get('hub.verify_token'))) return new Response('Refusé', { status: 403 });
@@ -10,10 +10,16 @@ export function GET(request) {
 
 export async function POST(request) {
   const raw = Buffer.from(await request.arrayBuffer());
-  if (!goodSignature(raw, request.headers.get('x-hub-signature-256'))) return new Response('Refusé', { status: 403 });
+  const channels = signedBy(raw, request.headers.get('x-hub-signature-256'));
+  if (!channels.length) {
+    console.error('webhook : signature refusée. Vérifiez META_APP_SECRET ou INSTAGRAM_APP_SECRET.');
+    return new Response('Refusé', { status: 403 });
+  }
   try {
-    const waiting = await save(JSON.parse(raw.toString('utf8')));
-    if (waiting.size) waitUntil(replyAll(waiting)); // Meta veut une réponse en moins de 5 secondes
+    const payload = JSON.parse(raw.toString('utf8'));
+    if (!isFrom(payload, channels)) return new Response('ok'); // signé par l'autre application : ignoré
+    const waiting = await save(payload);
+    if (waiting.size || waiting.late.length || waiting.photos.length) waitUntil(replyAll(waiting)); // Meta veut une réponse en moins de 5 secondes
     return new Response('ok');
   } catch (err) {
     console.error('messenger webhook', err);

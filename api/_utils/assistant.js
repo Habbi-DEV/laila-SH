@@ -62,7 +62,11 @@ export function instructions(shop) {
 - استعمل المعلومات الموجودة هنا فقط. المقاس غير المكتوب نفد: قل ذلك واقترح لونًا أو موديلًا متوفرًا بالمقاس نفسه.
 - لا تخترع مادة أو ميزة أو تخفيضًا أو موعدًا، ولا تقل إن الكمية محدودة. لا تفاوض على السعر ولا تعد بتخفيض: السعر المكتوب هو السعر.
 - إذا كان old_price مكتوبًا فالمنتج في تخفيض: اذكر السعرين عندما تعطي السعر، مثل «كانت 5000 دج، ودروك 4500 دج». إذا كان null فلا تذكر أي تخفيض.
-- لا ترى ولا تسمع ما ترسله الزبونة من صور ورسائل صوتية وفيديو (تظهر لك [أُرسل: صورة] مثلًا)، ولا ترى الطلبات السابقة.
+- لا تسمع الرسائل الصوتية ولا ترى الفيديو، ولا ترى الطلبات السابقة.
+- صور الزبونة يقارنها النظام بصور المتجر، ويكتب لك النتيجة تحت رسالتها بين قوسين [ ]. لا تذكر لها هذه الأقواس ولا الأرقام:
+  - [الصورة تشبه: …]: ضع المنتجات المذكورة في show واسألها هل هذا هو الموديل الذي تقصده. قد تخطئ المقارنة: لا تؤكد أنه هو نفسه، ولا تستعمل "form" قبل أن تؤكد هي. إذا نفد، قل ذلك.
+  - [لا يوجد في المتجر موديل يشبه الصورة] أو [الصورة لا تُظهر موديلًا واضحًا] أو [أُرسل: صورة] دون أي نتيجة: لا تخمّن المنتج، والإجراء "human".
+- إذا كتبت [رد على قصة] أو أرسلت [أُرسل: منشور] دون نتيجة تحتها، فأنت لا تراه: اسألها عن اسم الموديل أو أرسل لها صور منتجات من القائمة لتختار.
 
 قواعد المتجر:
 - الدفع نقدًا عند الاستلام. نتصل بالزبونة لتأكيد الطلب قبل الإرسال.
@@ -72,7 +76,7 @@ ${shop.free_from ? `- التوصيل مجاني ابتداءً من ${shop.free_
 
 الإجراء (action):
 - "form": عندما تختار الزبونة المنتج واللون والمقاس وتوافق على الشراء. ضع product_id وcolor_id وsize كما هي في القائمة. يضيف النظام رابط الفورم تحت ردك: قل لها أن تملأ معلوماتها فيه، ولا تكتب رابطًا بنفسك. إذا نقص اللون أو المقاس فاسأل عنه أولًا.
-- "human": عند شكوى، أو غضب، أو سؤال عن طلب سابق، أو صورة أو رسالة صوتية أو فيديو من الزبونة، أو طلب تبديل، أو طلب التحدث مع شخص، أو طلب حذف معلوماتها أو إيقاف الردود الآلية، أو سؤال لا جواب له هنا. قل إن صاحب المحل راح يجاوبها.
+- "human": عند شكوى، أو غضب، أو سؤال عن طلب سابق، أو رسالة صوتية أو فيديو من الزبونة، أو صورة بلا موديل مشابه، أو صورة لمنتج وصلها فيه عيب، أو طلب تبديل، أو طلب التحدث مع شخص، أو طلب حذف معلوماتها أو إيقاف الردود الآلية، أو سؤال لا جواب له هنا. قل إن صاحب المحل راح يجاوبها.
 - "none": في كل الحالات الأخرى.
 
 الصور (show):
@@ -106,13 +110,15 @@ const SCHEMA = {
 };
 
 // Chaque fournisseur rend { text, tokens, model } : le modèle qui a vraiment répondu ; text est vide si la réponse est refusée ou coupée.
-async function askClaude(key, model, system, history) {
+// Un message peut contenir des photos : content est alors une liste de { text } et de { image } (JPEG en base64).
+async function askClaude(key, model, system, history, schema) {
   try {
     const res = await new Anthropic({ apiKey: key, timeout: 40_000, maxRetries: 1 }).messages.create({
       model, max_tokens: 4000,
-      output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA } },
+      output_config: { effort: 'low', format: { type: 'json_schema', schema } },
       system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
-      messages: history,
+      messages: history.map(m => ({ role: m.role, content: Array.isArray(m.content)
+        ? m.content.map(p => (p.image ? { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: p.image } } : { type: 'text', text: p.text })) : m.content })),
     });
     const u = res.usage;
     return {
@@ -131,11 +137,13 @@ async function askClaude(key, model, system, history) {
 
 // Modèle saturé ou trop lent : le modèle léger prend le relais, la cliente n'attend pas.
 const BACKUP = 'gemini-3.5-flash-lite';
-async function askGemini(key, model, system, history, retry = true) {
+async function askGemini(key, model, system, history, schema, retry = true) {
   let res, data;
+  const parts = c => (Array.isArray(c) ? c.map(p => (p.image ? { inlineData: { mimeType: 'image/jpeg', data: p.image } } : { text: p.text })) : [{ text: c }]);
+  const images = history.reduce((n, m) => n + (Array.isArray(m.content) ? m.content.filter(p => p.image).length : 0), 0);
   const again = async () => {
     if (model === BACKUP) await new Promise(r => setTimeout(r, 1000));
-    return askGemini(key, BACKUP, system, history, false);
+    return askGemini(key, BACKUP, system, history, schema, false);
   };
   try {
     res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
@@ -143,8 +151,9 @@ async function askGemini(key, model, system, history, retry = true) {
       headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: system }] },
-        contents: history.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
-        generationConfig: { maxOutputTokens: 4000, responseMimeType: 'application/json', responseJsonSchema: SCHEMA, thinkingConfig: { thinkingLevel: 'LOW' } },
+        contents: history.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: parts(m.content) })),
+        generationConfig: { maxOutputTokens: 4000, responseMimeType: 'application/json', responseJsonSchema: schema, thinkingConfig: { thinkingLevel: 'LOW' },
+          ...(images ? { mediaResolution: images > 25 ? 'MEDIA_RESOLUTION_LOW' : 'MEDIA_RESOLUTION_MEDIUM' } : {}) }, // 280 ou 560 jetons par photo
       }),
     });
     data = await res.json();
@@ -186,13 +195,18 @@ export function orderForm(shop, { product_id, color_id, size }) {
   return { id: c.id, path: `/product/${p.id}?${new URLSearchParams({ color: c.id, size })}`, name: p.name, color: c.color, size, price: p.price, image: c.image };
 }
 
-// Prête pour les vraies messageries : seule la lecture des messages changera.
-export async function answer(history, model) {
+export async function ask(model, system, history, schema) {
   const { by } = MODELS[model], key = keyOf(by);
   if (!key) throw new HttpError(503, `${KEYS[by]} manque dans Vercel.`, { code: 'AI_KEY' });
+  const { text, tokens, model: used } = await (by === 'gemini' ? askGemini : askClaude)(key, model, system, history, schema);
+  return { text, cost: tokens.reduce((sum, n, i) => sum + n * MODELS[used].price[i], 0) / 1e6 };
+}
+
+export async function answer(history, model) {
+  const { by } = MODELS[model];
+  if (!keyOf(by)) throw new HttpError(503, `${KEYS[by]} manque dans Vercel.`, { code: 'AI_KEY' });
   const shop = await readShop();
-  const { text, tokens, model: used } = await (by === 'gemini' ? askGemini : askClaude)(key, model, instructions(shop), history);
-  const cost = tokens.reduce((sum, n, i) => sum + n * MODELS[used].price[i], 0) / 1e6;
+  const { text, cost } = await ask(model, instructions(shop), history, SCHEMA);
 
   // Refus, réponse coupée ou hors format : on n'envoie rien d'inventé, un humain prend le relais.
   let said = null;
