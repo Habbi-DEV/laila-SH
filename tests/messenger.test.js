@@ -210,6 +210,23 @@ test('panne de l’IA ou limite atteinte : un mot d’attente et une alerte, pas
   assert.ok(!logs.join().includes('cle-') && !logs.join().includes('سلام'));
 });
 
+test('conversation supprimée à la demande, et délai de 30 jours tenu même éteint', async () => {
+  await turnOn();
+  await receive(event('سلام'));
+  const id = chat().id;
+  for (const bad of ['', '900', undefined]) assert.equal((await act('POST', { action: 'delete', chat: bad })).code, 400);
+  assert.notEqual((await act('POST', { action: 'delete', chat: id }, false)).code, 200);
+  assert.equal(db.chats.length, 1);
+  assert.deepEqual((await act('POST', { action: 'delete', chat: id })).body.chats, []);
+  assert.equal(db.chat_messages.length, 0);
+  assert.ok(!JSON.stringify(db.admin_events).includes(id));
+  await receive(event('سلام'));
+  await act('POST', { action: 'off' });
+  for (const m of [...db.chat_messages, ...db.chats]) m.created_at = m.updated_at = '2026-01-01T00:00:00Z';
+  await receive(event('ألو'));
+  assert.deepEqual([db.chats.length, db.chat_messages.length], [0, 0]);
+});
+
 test('autre page, accusés de lecture, photo seule, anciens messages', async () => {
   await turnOn();
   assert.equal((await save(wrap([event('x')], 'messaging', '999'))).size, 0);

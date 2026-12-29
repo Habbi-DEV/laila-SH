@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Copy, ExternalLink, MessageCircle, RefreshCw, UserRound } from 'lucide-react';
+import { Copy, ExternalLink, MessageCircle, RefreshCw, Trash2, UserRound } from 'lucide-react';
 import { MessengerAPI, type MessengerStatus } from '../../lib/api';
 import { adminError } from '../../lib/admin';
 import { useLang } from '../../lib/i18n';
@@ -34,6 +34,12 @@ export default function MessengerBot({ model, modelName, free }: { model: string
   };
   const off = async () => {
     if (await ask({ title: t('Éteindre l’assistant ?', 'إيقاف البوت؟'), action: t('Éteindre', 'إيقاف'), danger: true, text: t('Vous répondrez vous-même à toutes les clientes.', 'سترد أنت على كل الزبونات.') })) run('off', { action: 'off' }, t('Assistant éteint.', 'أُوقف البوت.'));
+  };
+  const remove = async (chat: string) => {
+    if (await ask({
+      title: t('Supprimer cette conversation ?', 'حذف هذه المحادثة؟'), action: t('Supprimer', 'حذف'), danger: true,
+      text: t('Elle disparaît du site. Supprimez-la aussi dans Messenger et, s’il y en a, les alertes Telegram.', 'تُحذف من الموقع نهائيًا. احذفها أيضًا من Messenger، واحذف تنبيهاتها من Telegram إن وجدت.'),
+    })) run(chat, { action: 'delete', chat }, t('Conversation supprimée.', 'حُذفت المحادثة.'));
   };
   const copy = async (text: string) => {
     try { await navigator.clipboard.writeText(text); setMsg({ ok: true, text: t('Copié.', 'تم النسخ.') }); } catch { setMsg({ ok: false, text: t('Copie impossible : sélectionnez le texte.', 'تعذر النسخ: حدد النص وانسخه.') }); }
@@ -73,8 +79,13 @@ export default function MessengerBot({ model, modelName, free }: { model: string
               <ul className="mt-1 divide-y divide-bordergray">
                 {data.chats.map(c => (
                   <li key={c.id} className="py-3">
-                    <p dir="auto" className="text-[15px] break-words line-clamp-2">{c.last || '…'}</p>
-                    <p className="mt-0.5 text-[13px] text-ink/70">{when(c.updated_at)}</p>
+                    <div className="flex items-start gap-2">
+                      <div className="min-w-0 flex-1">
+                        <p dir="auto" className="text-[15px] break-words line-clamp-2">{c.last || '…'}</p>
+                        <p className="mt-0.5 text-[13px] text-ink/70">{when(c.updated_at)}</p>
+                      </div>
+                      <IconBtn label={t('Supprimer la conversation', 'حذف المحادثة')} icon={Trash2} disabled={!!busy} onClick={() => remove(c.id)} />
+                    </div>
                     {(c.needs_human || c.paused) && (
                       <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
                         <span className={`flex items-center gap-1.5 text-[13px] font-semibold ${c.needs_human ? 'text-rose' : 'text-ink/70'}`}><UserRound size={15} aria-hidden />{c.needs_human ? t('Attend votre réponse', 'تنتظر ردك') : t('Vous gérez cette conversation', 'أنت تتولى هذه المحادثة')}</span>

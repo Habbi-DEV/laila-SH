@@ -204,6 +204,7 @@ export function describeEvent(e: Row): string {
     case 'review.hide': return tr(`Avis masqué : ${e.target}`, `أُخفي رأي ${e.target}`);
     case 'review.delete': return tr(`Avis supprimé : ${e.target}`, `حُذف رأي ${e.target}`);
     case 'messenger.on': return tr(`Assistant allumé sur Messenger : ${e.target}`, `شُغّل البوت في Messenger: ${e.target}`);
+    case 'messenger.delete': return tr('Conversation Messenger supprimée', 'حُذفت محادثة Messenger');
     case 'messenger.off': return tr('Assistant éteint sur Messenger', 'أُوقف البوت في Messenger');
     case 'telegram.off': return tr('Alertes Telegram coupées', 'أُوقفت تنبيهات Telegram');
     default: return e.action;
