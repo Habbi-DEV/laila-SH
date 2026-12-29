@@ -155,7 +155,7 @@ test('photos et formulaire : liens et images de la boutique', async () => {
   let el = messages()[1].attachment.payload.elements[0];
   assert.equal(el.image_url, 'https://lailashoes.com/api/share?photo=11');
   assert.equal(el.buttons[0].url, 'https://lailashoes.com/product/1?color=11');
-  assert.match(el.subtitle, /4500 دج \(كانت 5000 دج\)/);
+  assert.match(el.subtitle, /^\u200E.* · \u200E4500 DA \(كانت \u200E5000 DA\)$/);
   say = { action: 'form', product_id: 1, color_id: 11, size: '38' };
   await receive(event('نشريها'));
   el = messages().at(-1).attachment.payload.elements[0];

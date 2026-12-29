@@ -73,7 +73,7 @@ test('commande du public : une alerte complète ; commande saisie par la boutiqu
   const { body } = await place();
   assert.equal(messages().length, 1);
   const m = messages()[0].body;
-  for (const part of [`طلب جديد ${body.id}`, 'أمينة', '+213550123456', 'Alger · Bab Ezzouar · المكتب', 'Escarpin', '× 2', '9 000 DA', '9 500 DA']) assert.ok(m.text.includes(part), part);
+  for (const part of [`طلب جديد ${body.id}`, 'أمينة', '+213550123456', 'Alger · Bab Ezzouar · المكتب', 'Escarpin', '× 2', '\u200E9 000 DA', '\u200E9 500 DA']) assert.ok(m.text.includes(part), part);
   assert.deepEqual(m.reply_markup.inline_keyboard[0].map(b => b.url), [`https://boutique.test/admin/orders?open=${body.id}`, 'https://wa.me/213550123456']);
   assert.equal((await place({ phone: '0660000000' }, 'manual')).code, 201);
   assert.equal(messages().length, 1);
