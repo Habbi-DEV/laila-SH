@@ -105,7 +105,7 @@ const SCHEMA = {
   },
 };
 
-// Chaque fournisseur rend { text, tokens } ; text est vide si la réponse est refusée ou coupée.
+// Chaque fournisseur rend { text, tokens, model } : le modèle qui a vraiment répondu ; text est vide si la réponse est refusée ou coupée.
 async function askClaude(key, model, system, history) {
   try {
     const res = await new Anthropic({ apiKey: key, timeout: 40_000, maxRetries: 1 }).messages.create({
@@ -116,6 +116,7 @@ async function askClaude(key, model, system, history) {
     });
     const u = res.usage;
     return {
+      model,
       text: res.stop_reason === 'end_turn' ? res.content.filter(b => b.type === 'text').map(b => b.text).join('') : '',
       tokens: [u.input_tokens, u.output_tokens, u.cache_read_input_tokens || 0, u.cache_creation_input_tokens || 0],
     };
@@ -128,11 +129,17 @@ async function askClaude(key, model, system, history) {
   }
 }
 
+// Modèle saturé ou trop lent : le modèle léger prend le relais, la cliente n'attend pas.
+const BACKUP = 'gemini-3.5-flash-lite';
 async function askGemini(key, model, system, history, retry = true) {
   let res, data;
+  const again = async () => {
+    if (model === BACKUP) await new Promise(r => setTimeout(r, 1000));
+    return askGemini(key, BACKUP, system, history, false);
+  };
   try {
     res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-      method: 'POST', signal: AbortSignal.timeout(40_000),
+      method: 'POST', signal: AbortSignal.timeout(20_000),
       headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: system }] },
@@ -142,20 +149,19 @@ async function askGemini(key, model, system, history, retry = true) {
     });
     data = await res.json();
   } catch (err) {
-    console.error('gemini', err?.name);
+    console.error('gemini', model, err?.name);
+    if (retry) return again();
     throw down();
   }
   if (!res.ok) {
-    console.error('gemini', res.status, data?.error?.status, data?.error?.message);
-    if (res.status === 503 && retry) { // surcharge passagère, fréquente avec l'offre gratuite
-      await new Promise(r => setTimeout(r, 1000));
-      return askGemini(key, model, system, history, false);
-    }
+    console.error('gemini', model, res.status, data?.error?.status, data?.error?.message);
+    if (retry && (res.status >= 500 || (res.status === 429 && model !== BACKUP))) return again(); // la limite gratuite est propre à chaque modèle
     if ([401, 403].includes(res.status) || data?.error?.details?.some(d => d.reason === 'API_KEY_INVALID')) throw refused('gemini');
     throw res.status === 429 ? busy() : down();
   }
   const c = data.candidates?.[0], u = data.usageMetadata || {}, cached = u.cachedContentTokenCount || 0;
   return {
+    model,
     text: c?.finishReason === 'STOP' ? (c.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').join('') : '',
     tokens: [(u.promptTokenCount || 0) - cached, (u.candidatesTokenCount || 0) + (u.thoughtsTokenCount || 0), cached, 0],
   };
@@ -182,11 +188,11 @@ export function orderForm(shop, { product_id, color_id, size }) {
 
 // Prête pour les vraies messageries : seule la lecture des messages changera.
 export async function answer(history, model) {
-  const { by, price } = MODELS[model], key = keyOf(by);
+  const { by } = MODELS[model], key = keyOf(by);
   if (!key) throw new HttpError(503, `${KEYS[by]} manque dans Vercel.`, { code: 'AI_KEY' });
   const shop = await readShop();
-  const { text, tokens } = await (by === 'gemini' ? askGemini : askClaude)(key, model, instructions(shop), history);
-  const cost = tokens.reduce((sum, n, i) => sum + n * price[i], 0) / 1e6;
+  const { text, tokens, model: used } = await (by === 'gemini' ? askGemini : askClaude)(key, model, instructions(shop), history);
+  const cost = tokens.reduce((sum, n, i) => sum + n * MODELS[used].price[i], 0) / 1e6;
 
   // Refus, réponse coupée ou hors format : on n'envoie rien d'inventé, un humain prend le relais.
   let said = null;

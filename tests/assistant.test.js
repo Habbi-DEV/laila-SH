@@ -31,7 +31,9 @@ beforeEach(() => {
   globalThis.fetch = async (url, o) => {
     sent.push({ url: String(url), body: JSON.parse(o.body), headers: o.headers });
     if (String(url).includes('googleapis.com')) {
-      const [code, data] = gemini?.shift() || [200, google({})];
+      const next = gemini?.shift() || [200, google({})];
+      if (next === 'muet') throw new DOMException('lent', 'TimeoutError');
+      const [code, data] = next;
       return new Response(JSON.stringify(data), { status: code });
     }
     const body = status === 200
@@ -138,8 +140,15 @@ test('Gemini : pannes claires, et une seule nouvelle tentative si le service est
     assert.equal(r.body.code, code);
     assert.ok(!JSON.stringify(r.body).includes('cle-gemini'));
   }
-  sent = []; gemini = [[503, {}]];
-  assert.equal((await ask('a', 'gemini-helium')).code, 200);
+  // Saturé, en panne, limite atteinte ou muet : le modèle léger répond, à son propre prix.
+  const used = () => sent.map(s => s.url.match(/models\/([^:]+):/)[1]);
+  for (const first of [[503, {}], [500, {}], [429, {}], 'muet']) {
+    sent = []; gemini = [first];
+    const r = await ask('a', 'gemini-helium');
+    assert.equal(r.code, 200);
+    assert.deepEqual(used(), ['gemini-helium', 'gemini-3.5-flash-lite']);
+    assert.equal(r.body.cost, (800 * 0.3 + 100 * 2.5 + 200 * 0.03) / 1e6);
+  }
   sent = []; gemini = [[503, {}], [503, {}]];
   assert.equal((await ask('a', 'gemini-helium')).body.code, 'AI_DOWN');
   assert.equal(sent.length, 2);
