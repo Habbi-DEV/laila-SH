@@ -179,3 +179,26 @@ test('la note interne « envoyé » ne part jamais à la cliente', async () => {
   say({ reply: 'شوفي هاد الموديلات\n[تم إرسال صور: Escarpin Noir]' });
   assert.equal((await ask()).body.reply, 'شوفي هاد الموديلات');
 });
+
+test('Gemini lent : le modèle léger prend le relais après 9 s, ou 14 s avec une photo', async () => {
+  const { ask } = await import('../api/_utils/assistant.js');
+  const before = globalThis.fetch, key = process.env.GEMINI_API_KEY, limits = [], used = [];
+  process.env.GEMINI_API_KEY = 'k';
+  const timer = mock.method(AbortSignal, 'timeout', ms => { limits.push(ms); return new AbortController().signal; });
+  const quiet = mock.method(console, 'error', () => {});
+  globalThis.fetch = async url => {
+    used.push(/models\/([^:]+)/.exec(url)[1]);
+    if (used.length % 2) throw new DOMException('lent', 'TimeoutError');
+    return Response.json({ candidates: [{ finishReason: 'STOP', content: { parts: [{ text: '{}' }] } }] });
+  };
+  try {
+    await ask('gemini-helium', 'x', [{ role: 'user', content: 'سلام' }], {});
+    await ask('gemini-helium', 'x', [{ role: 'user', content: [{ text: 'photo' }, { image: 'eA==' }] }], {});
+  } finally {
+    globalThis.fetch = before; timer.mock.restore(); quiet.mock.restore();
+    if (key === undefined) delete process.env.GEMINI_API_KEY; else process.env.GEMINI_API_KEY = key;
+  }
+  assert.deepEqual(limits, [9000, 20000, 14000, 20000]);
+  assert.notEqual(used[0], used[1]);
+  assert.equal(used[1], used[3]);
+});

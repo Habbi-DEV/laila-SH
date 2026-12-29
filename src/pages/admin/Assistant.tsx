@@ -102,7 +102,7 @@ export default function AdminAssistant() {
                       {m.photos.map(p => (
                         <a key={p.path} href={p.path} target="_blank" rel="noopener noreferrer" className="tap min-w-0 rounded-[16px] border border-bordergray overflow-hidden">
                           <img src={p.image} alt="" className="w-full aspect-square object-cover bg-lavender" />
-                          <span className="block p-2 text-[13px] leading-5"><b className="line-clamp-2 break-words"><bdi>{p.name}</bdi></b><span className="block text-ink/70"><bdi>{p.color}</bdi></span>
+                          <span className="block p-2 text-[13px] leading-5"><b dir="auto" className="line-clamp-2 break-words rtl:text-right">{p.name}</b><span className="block text-ink/70"><bdi>{p.color}</bdi></span>
                             <span className="block font-semibold text-burgundy"><bdi>{da(p.price)}</bdi></span>{p.old_price && <s className="block text-ink/70"><bdi>{da(p.old_price)}</bdi></s>}</span>
                         </a>
                       ))}

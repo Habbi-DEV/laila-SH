@@ -23,3 +23,9 @@ export function clientIp(req) {
 
 // Adresse publique du site. Jamais lue dans la requête : elle est écrite dans des pages mises en cache.
 export const SITE = 'https://lailashoes.com';
+
+// Deux gestes que l'hébergeur peut remplacer (voir cloudflare/worker.js).
+export const host = {
+  photo: url => fetch(url, { signal: AbortSignal.timeout(8000) }),
+  kept: (_key, make) => make(),
+};
