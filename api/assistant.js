@@ -2,7 +2,7 @@ import { requireAdmin } from './_utils/verify-admin.js';
 import { HttpError, sendError } from './_utils/http.js';
 import { rateLimit } from './_utils/limit.js';
 import { logEvent } from './_utils/events.js';
-import { connect, messengerStatus, resumeChat } from './_utils/messenger.js';
+import { connect, deleteChat, messengerStatus, resumeChat } from './_utils/messenger.js';
 import { MODELS, answer, readyProviders } from './_utils/assistant.js';
 
 const MAX_MESSAGES = 30;
@@ -27,7 +27,11 @@ async function messenger(admin, body) {
   } else if (action === 'off') {
     if (!await logEvent(admin, 'messenger.off')) throw new Error('messenger.off non enregistré');
   } else if (action === 'resume') await resumeChat(String(body.chat || ''));
-  else throw new HttpError(400, 'Action inconnue');
+  else if (action === 'delete') {
+    if (!/^messenger:\d+$/.test(String(body.chat || ''))) throw new HttpError(400, 'Conversation inconnue.');
+    await deleteChat(body.chat);
+    await logEvent(admin, 'messenger.delete'); // sans dire de qui
+  } else throw new HttpError(400, 'Action inconnue');
 }
 
 // Réservé à l'administration : essai des réponses, et interrupteur de Messenger (?type=messenger).

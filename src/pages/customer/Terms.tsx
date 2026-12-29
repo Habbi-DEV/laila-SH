@@ -39,7 +39,7 @@ export default function Terms() {
     ]],
     [t('Messages et assistant automatique', 'الرسائل والمساعد الآلي'), [
       t('Sur Messenger, un assistant automatique peut répondre à vos questions. Il se présente dès sa première réponse, et une personne de la boutique prend le relais si vous le demandez.', 'في Messenger قد يرد على أسئلتك مساعد آلي. يعرّف بنفسه في أول رد، ويتولى المحادثة شخص من المتجر إذا طلبت ذلك.'),
-      t('Pour répondre, vos messages passent par Meta et par un service d’intelligence artificielle (Google ou Anthropic). Si une personne doit vous répondre, la boutique en est avertie par Telegram.', 'من أجل الرد، تمر رسائلك عبر Meta وعبر خدمة ذكاء اصطناعي (Google أو Anthropic). إذا احتجت إلى رد من شخص، يصل تنبيه إلى المتجر عبر Telegram.'),
+      t('Pour répondre, vos messages passent par Meta et par un service d’intelligence artificielle (Google ou Anthropic). Si une personne doit vous répondre, la boutique en est avertie par Telegram, avec votre dernier message.', 'من أجل الرد، تمر رسائلك عبر Meta وعبر خدمة ذكاء اصطناعي (Google أو Anthropic). إذا احتجت إلى رد من شخص، يصل تنبيه إلى المتجر عبر Telegram وفيه رسالتك الأخيرة.'),
       t('Nous gardons ces messages 30 jours. Pour les faire supprimer avant, demandez-le dans la conversation ou par WhatsApp. N’y écrivez ni adresse ni numéro de carte : le formulaire suffit.', 'نحتفظ بهذه الرسائل 30 يومًا. لحذفها قبل ذلك، اطلبه في المحادثة أو عبر واتساب. لا تكتب فيها عنوانك ولا رقم بطاقة: الفورم يكفي.'),
     ]],
     [t('Sur votre téléphone', 'على هاتفك'), [
@@ -58,7 +58,8 @@ export default function Terms() {
         </section>
       ))}
       <div className="mt-8"><WhatsAppButton message={t('Bonjour, j’ai une question.', 'السلام عليكم، عندي سؤال.')} /></div>
-      <p className="mt-6 text-[13px] text-[#555]">{t('Dernière mise à jour : 27 décembre 2026', 'آخر تحديث: 27 ديسمبر 2026')}</p>
+      <a href="/privacy.html" className="mt-4 inline-flex min-h-11 items-center text-[15px] font-semibold text-burgundy underline underline-offset-2">{t('Politique de confidentialité complète', 'سياسة الخصوصية الكاملة')}</a>
+      <p className="mt-3 text-[13px] text-[#555]">{t('Dernière mise à jour : 29 décembre 2026', 'آخر تحديث: 29 ديسمبر 2026')}</p>
     </Page>
   );
 }

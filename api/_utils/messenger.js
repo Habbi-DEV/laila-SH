@@ -96,6 +96,12 @@ export async function messengerStatus() {
 const isPaused = c => !!c?.paused_until && new Date(c.paused_until) > new Date();
 export const resumeChat = id => run(supabase.from('chats').update({ needs_human: false, paused_until: null }).eq('id', id));
 
+// À la demande d'une cliente : sa conversation disparaît de notre base.
+export async function deleteChat(id) {
+  await run(supabase.from('chat_messages').delete().eq('chat_id', id));
+  await run(supabase.from('chats').delete().eq('id', id));
+}
+
 const SENT = { image: 'صورة', audio: 'رسالة صوتية', video: 'فيديو', sticker: 'ملصق' };
 const contentOf = e => {
   const m = e.message || {};
@@ -106,9 +112,10 @@ const contentOf = e => {
 // Enregistre les messages reçus. Rend, pour chaque conversation, le dernier message qui attend une réponse.
 export async function save(payload) {
   const waiting = new Map();
-  const bot = payload?.object === 'page' && await activeBot();
+  if (payload?.object !== 'page') return waiting;
+  await forget(); // même assistant éteint : le délai annoncé aux clientes tient toujours
+  const bot = await activeBot();
   if (!bot) return waiting;
-  await forget();
   const events = (payload.entry || []).filter(x => String(x.id) === bot.page_id)
     // « standby » : un autre outil tient la conversation, on n'y lit que les réponses humaines.
     .flatMap(x => [...(x.messaging || []), ...(x.standby || []).filter(e => e.message?.is_echo)]);

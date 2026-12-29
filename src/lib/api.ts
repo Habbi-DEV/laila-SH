@@ -247,7 +247,7 @@ export interface MessengerStatus {
 }
 export const MessengerAPI = {
   status: () => api<MessengerStatus>('/api/assistant?type=messenger'),
-  act: (body: { action: 'on' | 'off' | 'resume'; model?: string; chat?: string }) =>
+  act: (body: { action: 'on' | 'off' | 'resume' | 'delete'; model?: string; chat?: string }) =>
     api<MessengerStatus>('/api/assistant?type=messenger', { method: 'POST', ...jbody(body) }),
 };
 
