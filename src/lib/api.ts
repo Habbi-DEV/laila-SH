@@ -242,7 +242,7 @@ export const AssistantAPI = {
 };
 
 export interface MessengerStatus {
-  ready: boolean; on: boolean; page?: string | null; model?: string | null; webhook?: string; word?: string;
+  ready: boolean; on: boolean; page?: string | null; manual?: boolean; model?: string | null; webhook?: string; word?: string;
   chats?: { id: string; needs_human: boolean; paused: boolean; updated_at: string; last: string }[];
 }
 export const MessengerAPI = {

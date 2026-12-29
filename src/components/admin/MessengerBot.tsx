@@ -57,6 +57,7 @@ export default function MessengerBot({ model, modelName, free }: { model: string
           <div className="mt-4">{data.on
             ? <Btn tone="danger" busy={busy === 'off'} disabled={!!busy} onClick={off} className="w-full">{t('Éteindre l’assistant', 'إيقاف البوت')}</Btn>
             : <Btn tone="main" busy={busy === 'on'} disabled={!!busy || !model} onClick={on} className="w-full">{t('Allumer l’assistant', 'تشغيل البوت')}</Btn>}</div>
+          {data.on && data.manual && <p className="mt-4 rounded-[14px] bg-lavender p-3 text-[15px]">{t('Dans Meta, la page doit être abonnée à :', 'في Meta، يجب أن تكون الصفحة مشتركة في:')} <bdi className="block mt-1 font-mono text-sm break-words">messages, message_echoes, messaging_postbacks</bdi></p>}
           <details className="mt-4 text-[15px]">
             <summary className="cursor-pointer font-semibold text-burgundy">{t('À recopier dans Meta (Webhooks)', 'للنسخ إلى Meta (Webhooks)')}</summary>
             {([['Callback URL', data.webhook!], ['Verify token', data.word!]]).map(([name, value]) => (
