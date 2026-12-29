@@ -1,36 +1,40 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Copy, ExternalLink, MessageCircle, RefreshCw, Trash2, UserRound } from 'lucide-react';
-import { MessengerAPI, type MessengerStatus } from '../../lib/api';
+import { Camera, Copy, ExternalLink, MessageCircle, RefreshCw, Trash2, UserRound } from 'lucide-react';
+import { MessengerAPI, type BotChannel, type MessengerStatus } from '../../lib/api';
 import { adminError } from '../../lib/admin';
 import { useLang } from '../../lib/i18n';
 import { Btn, buttonLook, Card, IconBtn, Notice, useConfirm, type Msg } from './ui';
 
-const INBOX = 'https://business.facebook.com/latest/inbox';
+const CHANNELS = {
+  messenger: { name: 'Messenger', icon: MessageCircle, inbox: 'https://business.facebook.com/latest/inbox', keys: ['META_PAGE_TOKEN', 'META_APP_SECRET'] },
+  instagram: { name: 'Instagram', icon: Camera, inbox: 'https://www.instagram.com/direct/inbox/', keys: ['INSTAGRAM_TOKEN', 'INSTAGRAM_APP_SECRET'] },
+};
 
-// Interrupteur des réponses automatiques sur la page Facebook, et conversations récentes.
-export default function MessengerBot({ model, modelName, free }: { model: string; modelName: string; free: boolean }) {
+// Interrupteur des réponses automatiques sur Messenger ou Instagram, et conversations récentes.
+export default function MessengerBot({ channel, model, modelName, free }: { channel: BotChannel; model: string; modelName: string; free: boolean }) {
   const { t, lang } = useLang();
+  const { name: app, icon: Icon, inbox, keys } = CHANNELS[channel];
   const [dialog, ask] = useConfirm();
   const [data, setData] = useState<MessengerStatus | null>(null);
   const [busy, setBusy] = useState('');
   const [msg, setMsg] = useState<Msg>(null);
 
-  const load = useCallback(() => MessengerAPI.status().then(setData).catch(e => setMsg({ ok: false, text: adminError(e) })), []);
+  const load = useCallback(() => MessengerAPI.status(channel).then(setData).catch(e => setMsg({ ok: false, text: adminError(e) })), [channel]);
   useEffect(() => { load(); }, [load]);
 
-  const run = async (key: string, body: Parameters<typeof MessengerAPI.act>[0], done: string) => {
+  const run = async (key: string, body: Parameters<typeof MessengerAPI.act>[1], done: string) => {
     setBusy(key); setMsg(null);
-    try { setData(await MessengerAPI.act(body)); setMsg({ ok: true, text: done }); } catch (e) { setMsg({ ok: false, text: adminError(e) }); }
+    try { setData(await MessengerAPI.act(channel, body)); setMsg({ ok: true, text: done }); } catch (e) { setMsg({ ok: false, text: adminError(e) }); }
     setBusy('');
   };
   const on = async () => {
     if (await ask({
-      title: t('Allumer sur Messenger ?', 'تشغيل البوت في Messenger؟'), action: t('Allumer', 'تشغيل'),
+      title: t(`Allumer sur ${app} ?`, `تشغيل البوت في ${app}؟`), action: t('Allumer', 'تشغيل'),
       text: <>
         <p>{t(`L’assistant répondra tout seul aux vraies clientes, avec ${modelName}.`, `سيرد البوت وحده على الزبونات الحقيقيات، بنموذج ${modelName}.`)}</p>
         {free && <p className="mt-2 font-semibold">{t('Activez d’abord le paiement chez Google : avec l’offre gratuite, il peut réutiliser les messages des clientes.', 'فعّل الدفع في Google أولًا: في الخطة المجانية قد تستعمل Google رسائل الزبونات.')}</p>}
       </>,
-    })) run('on', { action: 'on', model }, t('L’assistant répond sur Messenger.', 'البوت يرد الآن في Messenger.'));
+    })) run('on', { action: 'on', model }, t(`L’assistant répond sur ${app}.`, `البوت يرد الآن في ${app}.`));
   };
   const off = async () => {
     if (await ask({ title: t('Éteindre l’assistant ?', 'إيقاف البوت؟'), action: t('Éteindre', 'إيقاف'), danger: true, text: t('Vous répondrez vous-même à toutes les clientes.', 'سترد أنت على كل الزبونات.') })) run('off', { action: 'off' }, t('Assistant éteint.', 'أُوقف البوت.'));
@@ -38,7 +42,7 @@ export default function MessengerBot({ model, modelName, free }: { model: string
   const remove = async (chat: string) => {
     if (await ask({
       title: t('Supprimer cette conversation ?', 'حذف هذه المحادثة؟'), action: t('Supprimer', 'حذف'), danger: true,
-      text: t('Elle disparaît du site. Supprimez-la aussi dans Messenger et, s’il y en a, les alertes Telegram.', 'تُحذف من الموقع نهائيًا. احذفها أيضًا من Messenger، واحذف تنبيهاتها من Telegram إن وجدت.'),
+      text: t(`Elle disparaît du site. Supprimez-la aussi dans ${app} et, s’il y en a, les alertes Telegram.`, `تُحذف من الموقع نهائيًا. احذفها أيضًا من ${app}، واحذف تنبيهاتها من Telegram إن وجدت.`),
     })) run(chat, { action: 'delete', chat }, t('Conversation supprimée.', 'حُذفت المحادثة.'));
   };
   const copy = async (text: string) => {
@@ -49,15 +53,15 @@ export default function MessengerBot({ model, modelName, free }: { model: string
   return (
     <Card>
       <div className="flex items-start gap-3">
-        <span className={`w-11 h-11 rounded-full flex items-center justify-center shrink-0 ${data?.on ? 'bg-[#DFF5E6] text-[#17663A]' : 'bg-lavender text-burgundy'}`}><MessageCircle size={20} aria-hidden /></span>
-        <div className="min-w-0 flex-1"><h2 className="text-lg">Messenger</h2>
+        <span className={`w-11 h-11 rounded-full flex items-center justify-center shrink-0 ${data?.on ? 'bg-[#DFF5E6] text-[#17663A]' : 'bg-lavender text-burgundy'}`}><Icon size={20} aria-hidden /></span>
+        <div className="min-w-0 flex-1"><h2 className="text-lg">{app}</h2>
           <p className="text-[15px] text-ink/75 mt-0.5 break-words">{!data ? t('Vérification…', 'جارٍ التحقق…')
-            : data.on ? <>{t('L’assistant répond sur la page', 'البوت يرد في صفحة')} <bdi className="font-semibold">{data.page}</bdi></>
+            : data.on ? <>{t('L’assistant répond sur', 'البوت يرد في')} <bdi className="font-semibold">{data.page}</bdi></>
               : data.ready ? t('Éteint : aucune cliente ne reçoit de réponse automatique.', 'متوقف: لا تصل أي زبونة إلى رد آلي.') : t('Pas encore relié.', 'غير مربوط بعد.')}</p></div>
         {data?.ready && <IconBtn label={t('Actualiser', 'تحديث')} icon={RefreshCw} onClick={load} />}
       </div>
       <Notice msg={msg} onClose={() => setMsg(null)} className="mt-4" />
-      {data && !data.ready && <p className="mt-4 rounded-[14px] bg-lavender p-3 text-[15px]">{t('Ajoutez ces deux clés dans Vercel, puis redéployez :', 'أضف هذين المفتاحين في Vercel ثم أعد النشر:')} <bdi className="block mt-1 font-mono text-sm break-all">META_PAGE_TOKEN</bdi><bdi className="block font-mono text-sm break-all">META_APP_SECRET</bdi></p>}
+      {data && !data.ready && <p className="mt-4 rounded-[14px] bg-lavender p-3 text-[15px]">{t('Ajoutez ces deux clés dans Vercel, puis redéployez :', 'أضف هذين المفتاحين في Vercel ثم أعد النشر:')} {keys.map(k => <bdi key={k} className="block mt-1 font-mono text-sm break-all">{k}</bdi>)}</p>}
       {data?.ready && (
         <>
           <div className="mt-4">{data.on
@@ -95,7 +99,7 @@ export default function MessengerBot({ model, modelName, free }: { model: string
                   </li>
                 ))}
               </ul>
-              <a href={INBOX} target="_blank" rel="noopener noreferrer" className={`${buttonLook('line')} mt-2 w-full`}><ExternalLink size={18} aria-hidden />{t('Ouvrir la messagerie', 'فتح رسائل الصفحة')}</a>
+              <a href={inbox} target="_blank" rel="noopener noreferrer" className={`${buttonLook('line')} mt-2 w-full`}><ExternalLink size={18} aria-hidden />{t('Ouvrir la messagerie', 'فتح الرسائل')}</a>
             </div>
           )}
         </>

@@ -14,6 +14,7 @@ class Query {
   neq(k, v) { this.f.push(r => r[k] !== v); return this; }
   in(k, v) { this.f.push(r => v.includes(r[k])); return this; }
   gte(k, v) { this.f.push(r => r[k] >= v); return this; }
+  like(k, v) { this.f.push(r => String(r[k]).startsWith(v.slice(0, -1))); return this; } // seulement « début% »
   lt(k, v) { this.f.push(r => r[k] < v); return this; }
   order(k, { ascending = true } = {}) { this.orders.push([k, ascending]); return this; }
   range(a, b) { this.r = [a, b + 1]; return this; }

@@ -239,16 +239,18 @@ export const AssistantAPI = {
   status: () => api<{ gemini: boolean; claude: boolean }>('/api/assistant'),
   ask: (model: string, messages: { role: 'user' | 'assistant'; content: string }[]) =>
     api<AssistantReply>('/api/assistant', { method: 'POST', ...jbody({ model, messages }) }),
+  photo: (model: string, photo: string) => api<{ note: string; cost: number }>('/api/assistant', { method: 'POST', ...jbody({ model, photo }) }),
 };
 
 export interface MessengerStatus {
   ready: boolean; on: boolean; page?: string | null; manual?: boolean; model?: string | null; webhook?: string; word?: string;
   chats?: { id: string; needs_human: boolean; paused: boolean; updated_at: string; last: string }[];
 }
+export type BotChannel = 'messenger' | 'instagram';
 export const MessengerAPI = {
-  status: () => api<MessengerStatus>('/api/assistant?type=messenger'),
-  act: (body: { action: 'on' | 'off' | 'resume' | 'delete'; model?: string; chat?: string }) =>
-    api<MessengerStatus>('/api/assistant?type=messenger', { method: 'POST', ...jbody(body) }),
+  status: (channel: BotChannel) => api<MessengerStatus>(`/api/assistant?type=${channel}`),
+  act: (channel: BotChannel, body: { action: 'on' | 'off' | 'resume' | 'delete'; model?: string; chat?: string }) =>
+    api<MessengerStatus>(`/api/assistant?type=${channel}`, { method: 'POST', ...jbody(body) }),
 };
 
 export const SystemAPI = {
