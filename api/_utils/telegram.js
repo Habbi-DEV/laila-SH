@@ -68,7 +68,8 @@ export async function testChat() {
   await sendTest(chat, chat.lang);
 }
 
-const money = n => `${String(Math.round(Number(n))).replace(/\B(?=(\d{3})+$)/g, ' ')} DA`;
+// \u200E : sans lui, « 5 900 DA » s'affiche « DA 900 5 » après un mot arabe.
+const money = n => `\u200E${String(Math.round(Number(n))).replace(/\B(?=(\d{3})+$)/g, ' ')} DA`;
 
 export function orderMessage(order, shipping, lang, host) {
   const t = (fr, ar) => (lang === 'fr' ? fr : ar);

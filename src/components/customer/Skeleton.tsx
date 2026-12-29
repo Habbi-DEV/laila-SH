@@ -46,7 +46,7 @@ export function OrderListSkeleton({ count = 4 }: { count?: number }) {
 export function ProductDetailSkeleton() {
   return (
     <div className="md:grid md:grid-cols-2 md:gap-8">
-      <div className="h-[min(calc(82.8vw+42px),56svh)] md:h-auto md:aspect-[4/5] md:rounded-3xl shimmer" />
+      <div className="h-[min(calc(82.8vw+42px),56svh)] md:h-auto md:mx-auto md:w-[min(100%,max(336px,calc(80dvh-208px)))] md:aspect-[4/5] md:rounded-3xl shimmer" />
       <div className="relative -mt-[42px] md:mt-0 rounded-t-[42px] md:rounded-3xl bg-white px-5 pt-6 md:p-7 space-y-5">
         <div className="h-6 w-3/5 rounded-full shimmer" />
         <div className="h-8 w-2/5 rounded-full shimmer" />

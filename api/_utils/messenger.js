@@ -133,11 +133,12 @@ async function send(chat, message, content) {
   await run(supabase.from('chat_messages').upsert({ mid: message_id || crypto.randomUUID(), chat_id: chat, role: 'assistant', content }, { onConflict: 'mid', ignoreDuplicates: true }));
 }
 
-const money = n => `${Math.round(Number(n))} دج`;
+// \u200E garde les chiffres dans l'ordre au milieu du texte arabe.
+const money = n => `\u200E${Math.round(Number(n))} DA`;
 const element = (card, subtitle, button) => {
   const url = `${SITE}${card.path}`;
   return {
-    title: card.name.slice(0, 80), subtitle: subtitle.slice(0, 80), image_url: `${SITE}/api/share?photo=${card.id}`,
+    title: card.name.slice(0, 80), subtitle: `\u200E${subtitle}`.slice(0, 80), image_url: `${SITE}/api/share?photo=${card.id}`,
     default_action: { type: 'web_url', url }, buttons: [{ type: 'web_url', url, title: button }],
   };
 };

@@ -185,11 +185,14 @@ export default function ProductPage() {
       <ProductHeader name={product.name} solid={!photoVisible} favorite={favorite} onFavorite={favoriteButton} />
 
       <main className="max-w-md md:max-w-5xl mx-auto pb-32 md:px-6 md:pt-6 md:grid md:grid-cols-2 md:gap-8 md:items-start">
-        <div ref={photoRef} className="relative md:sticky md:top-20">
-          <PhotoCarousel key={variant?.id} images={images} name={product.name} />
-          <button aria-label={t('Ajouter aux favoris', 'أضف إلى المفضلة')} aria-pressed={favorite} onClick={favoriteButton} className="tap hidden md:flex absolute top-[23px] right-[23px] w-[46px] h-[46px] rounded-full bg-[#F8F5FF] text-burgundy items-center justify-center">
-            <HeartIcon on={favorite} />
-          </button>
+        {/* La colonne arrête la photo fixe : sans elle, la photo descend sur les articles similaires. */}
+        <div className="md:self-stretch">
+          <div ref={photoRef} className="relative md:sticky md:top-20 md:mx-auto md:w-[min(100%,max(336px,calc(80dvh-208px)))]">
+            <PhotoCarousel key={variant?.id} images={images} name={product.name} />
+            <button aria-label={t('Ajouter aux favoris', 'أضف إلى المفضلة')} aria-pressed={favorite} onClick={favoriteButton} className="tap hidden md:flex absolute top-[23px] right-[23px] w-[46px] h-[46px] rounded-full bg-[#F8F5FF] text-burgundy items-center justify-center">
+              <HeartIcon on={favorite} />
+            </button>
+          </div>
         </div>
 
         {/* Mesures relevées sur la maquette (écran de 390 px) */}
