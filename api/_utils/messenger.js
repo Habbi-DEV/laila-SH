@@ -27,13 +27,13 @@ export const goodWord = word => !!secret() && same(String(word || ''), verifyWor
 export const goodSignature = (raw, header) => !!secret() && same(String(header || ''), `sha256=${sign(secret(), raw)}`);
 
 // Les erreurs ne citent jamais la clé.
-async function graph(method, path, body) {
-  const proof = sign(secret(), token());
+async function graph(method, path, body, key = token()) {
+  const proof = sign(secret(), key);
   let res, data;
   try {
     res = await fetch(`${GRAPH}/${path}${path.includes('?') ? '&' : '?'}appsecret_proof=${proof}`, {
       method, signal: AbortSignal.timeout(10_000),
-      headers: { authorization: `Bearer ${token()}`, ...(body ? { 'content-type': 'application/json' } : {}) },
+      headers: { authorization: `Bearer ${key}`, ...(body ? { 'content-type': 'application/json' } : {}) },
       ...(body ? { body: JSON.stringify(body) } : {}),
     });
     data = await res.json();
@@ -59,10 +59,17 @@ export async function activeBot() {
 export async function connect(model) {
   if (!secret() || !token()) throw new HttpError(503, 'META_PAGE_TOKEN ou META_APP_SECRET manque dans Vercel.', { code: 'FB_KEYS' });
   if (!Object.hasOwn(MODELS, model) || !process.env[MODELS[model].by === 'gemini' ? 'GEMINI_API_KEY' : 'ANTHROPIC_API_KEY']) throw new HttpError(400, 'Modèle inconnu.');
-  const page = await graph('GET', 'me?fields=id,name');
-  const app = await graph('GET', 'app').catch(() => null);
-  await graph('POST', 'me/subscribed_apps', { subscribed_fields: ['messages', 'message_echoes', 'messaging_postbacks'] });
-  return { model, page_id: String(page.id), name: String(page.name || '').slice(0, 80), app_id: app?.id ? String(app.id) : null };
+  const app = await graph('GET', 'app');
+  // La clé dit elle-même à quelle page elle sert et ce qu'elle permet : seul pages_messaging est indispensable.
+  const { data: info } = await graph('GET', `debug_token?input_token=${encodeURIComponent(token())}`, null, `${app.id}|${secret()}`);
+  if (!info?.is_valid) throw new HttpError(502, 'Facebook refuse la clé de la page. Vérifiez META_PAGE_TOKEN dans Vercel.', { code: 'FB_TOKEN' });
+  const can = right => !!info.scopes?.includes(right);
+  if (!info.profile_id || !can('pages_messaging')) throw new HttpError(502, 'Cette clé ne permet pas de répondre au nom de la page.', { code: 'FB_RIGHTS' });
+  const page = can('pages_read_engagement') ? await graph('GET', 'me?fields=name').catch(() => null) : null;
+  // Sans pages_manage_metadata, l'abonnement de la page se fait à la main chez Meta.
+  const manual = !can('pages_manage_metadata');
+  if (!manual) await graph('POST', 'me/subscribed_apps', { subscribed_fields: ['messages', 'message_echoes', 'messaging_postbacks'] });
+  return { model, page_id: String(info.profile_id), name: String(page?.name || 'Facebook').slice(0, 80), app_id: String(app.id), manual };
 }
 
 const forget = async () => {
@@ -77,7 +84,7 @@ export async function messengerStatus() {
   const [bot, chats] = await Promise.all([activeBot(), run(supabase.from('chats').select('*').order('updated_at', { ascending: false }).limit(20))]);
   const messages = chats.length ? await run(supabase.from('chat_messages').select('chat_id,role,content,created_at').in('chat_id', chats.map(c => c.id)).order('id', { ascending: false }).limit(300)) : [];
   return {
-    ready: true, on: !!bot, page: bot?.name || null, model: bot?.model || null,
+    ready: true, on: !!bot, page: bot?.name || null, manual: !!bot?.manual, model: bot?.model || null,
     webhook: `${SITE}/api/messenger`, word: verifyWord(),
     chats: chats.map(c => ({
       id: c.id, needs_human: c.needs_human, paused: isPaused(c), updated_at: c.updated_at,

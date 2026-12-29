@@ -9,7 +9,7 @@ const { GET, POST } = await import('../api/messenger.js');
 const { save, replyAll } = await import('../api/_utils/messenger.js');
 
 const realFetch = globalThis.fetch;
-let sent, tg, say, refuse, onAnswer, logs, n = 0;
+let sent, tg, say, refuse, key, onAnswer, logs, n = 0;
 const PAGE = '500', AMINA = '900';
 const event = (text, o = {}) => ({ sender: { id: AMINA }, recipient: { id: PAGE }, timestamp: 1, message: { mid: `m${++n}`, text, ...o } });
 const echo = (text, o = {}) => ({ sender: { id: PAGE }, recipient: { id: AMINA }, message: { mid: `m${++n}`, text, is_echo: true, app_id: 26390203743090, ...o } });
@@ -25,7 +25,7 @@ const messages = () => sent.filter(s => s.path === 'me/messages' && s.body.messa
 const chat = () => db.chats[0];
 
 beforeEach(async () => {
-  seed(); sent = []; tg = []; say = {}; refuse = null; onAnswer = null; logs = [];
+  seed(); sent = []; tg = []; say = {}; refuse = null; key = { is_valid: true, profile_id: PAGE, scopes: ['pages_messaging'] }; onAnswer = null; logs = [];
   state.user = { id: 'a', email: 'boss@shop.dz', email_confirmed_at: 'x' };
   Object.assign(process.env, { ADMIN_EMAILS: 'boss@shop.dz', META_APP_SECRET: 'cle-app', META_PAGE_TOKEN: 'cle-page', GEMINI_API_KEY: 'cle-gemini', TELEGRAM_BOT_TOKEN: `123456789:${'A'.repeat(35)}` });
   db.admin_events.push({ id: 1, action: 'telegram.link', created_at: '2026-01-01', detail: { chat_id: 77, lang: 'ar' } });
@@ -41,13 +41,15 @@ beforeEach(async () => {
     }
     const u = new URL(url);
     assert.equal(u.host, 'graph.facebook.com');
-    assert.equal(o.headers.authorization, 'Bearer cle-page');
-    assert.ok(!url.includes('cle-') && u.searchParams.get('appsecret_proof').length === 64);
+    const check = u.pathname.endsWith('/debug_token');
+    assert.equal(o.headers.authorization, check ? 'Bearer 42|cle-app' : 'Bearer cle-page');
+    assert.ok(check ? u.searchParams.get('input_token') === 'cle-page' && !url.includes('cle-app') : !url.includes('cle-'));
+    assert.ok(u.searchParams.get('appsecret_proof').length === 64);
     const call = { path: u.pathname.replace(/^\/v[\d.]+\//, ''), body: o.body && JSON.parse(o.body) };
     sent.push(call);
     const bad = refuse?.(call);
     if (bad) return Response.json({ error: bad }, { status: 400 });
-    return Response.json({ me: { id: PAGE, name: 'Laila Shoes' }, app: { id: '42' } }[call.path] || { message_id: `b${++n}`, success: true });
+    return Response.json({ me: { id: PAGE, name: 'Laila Shoes' }, app: { id: '42' }, debug_token: { data: key } }[call.path] || { message_id: `b${++n}`, success: true });
   };
 });
 after(() => { globalThis.fetch = realFetch; });
@@ -87,8 +89,9 @@ test('éteint par défaut : rien n’est gardé ni envoyé', async () => {
 test('interrupteur réservé à l’administrateur, sans jamais montrer les clés', async () => {
   assert.equal((await act('POST', { action: 'on', model: 'gemini-helium' }, false)).code, 403);
   assert.equal((await act('POST', { action: 'on', model: 'constructor' })).code, 400);
+  key.scopes.push('pages_read_engagement', 'pages_manage_metadata');
   const { body } = await turnOn();
-  assert.deepEqual([body.on, body.page, body.model], [true, 'Laila Shoes', 'gemini-helium']);
+  assert.deepEqual([body.on, body.page, body.model, body.manual], [true, 'Laila Shoes', 'gemini-helium', false]);
   assert.ok(sent.some(s => s.path === 'me/subscribed_apps'));
   assert.ok(!JSON.stringify(body).includes('cle-'));
   await act('POST', { action: 'off' });
@@ -98,6 +101,21 @@ test('interrupteur réservé à l’administrateur, sans jamais montrer les clé
   assert.equal((await act('GET')).body.on, false);
   delete process.env.META_PAGE_TOKEN;
   assert.deepEqual((await act('GET')).body, { ready: false, on: false });
+});
+
+test('clé limitée aux messages : acceptée sans rien demander de plus ; clé inutilisable : refusée', async () => {
+  const { body } = await turnOn();
+  assert.deepEqual([body.on, body.page, body.manual], [true, 'Facebook', true]);
+  assert.deepEqual(sent.map(s => s.path), ['app', 'debug_token']);
+  await receive(event('سلام'));
+  assert.equal(messages().length, 1);
+  await act('POST', { action: 'off' });
+  for (const [bad, code] of [[{ is_valid: false }, 'FB_TOKEN'], [{ scopes: [] }, 'FB_RIGHTS'], [{ profile_id: undefined }, 'FB_RIGHTS']]) {
+    key = { is_valid: true, profile_id: PAGE, scopes: ['pages_messaging'], ...bad };
+    const res = await turnOn();
+    assert.deepEqual([res.code, res.body.code], [502, code]);
+  }
+  assert.equal((await act('GET')).body.on, false);
 });
 
 test('première réponse : se présente comme automatique, une seule fois', async () => {

@@ -92,6 +92,7 @@ const CODES: Record<string, [string, string]> = {
   AI_BUSY: ['Limite de messages atteinte. Réessayez dans une minute, ou demain si elle revient.', 'وصلت إلى حد الرسائل. حاول بعد دقيقة، وإذا تكرر ذلك فحاول غدًا.'],
   FB_KEYS: ['Une clé Meta manque dans Vercel.', 'ينقص مفتاح Meta في Vercel.'],
   FB_TOKEN: ['Facebook refuse la clé de la page. Vérifiez META_PAGE_TOKEN et META_APP_SECRET dans Vercel.', 'Facebook يرفض مفتاح الصفحة. تحقق من META_PAGE_TOKEN وMETA_APP_SECRET في Vercel.'],
+  FB_RIGHTS: ['Cette clé ne permet pas de répondre au nom de la page. Recréez-la dans Meta avec pages_messaging.', 'هذا المفتاح لا يسمح بالرد باسم الصفحة. أنشئه من جديد في Meta مع صلاحية pages_messaging.'],
   FB_REFUSED: ['Facebook a refusé la demande. Vérifiez les autorisations de la clé.', 'رفض Facebook الطلب. تحقق من صلاحيات المفتاح.'],
   FB_DOWN: ['Facebook ne répond pas. Réessayez dans un instant.', 'Facebook لا يرد الآن. حاول بعد قليل.'],
   AI_DOWN: ['Le service ne répond pas. Réessayez dans un instant.', 'الخدمة لا ترد الآن. حاول بعد قليل.'],
