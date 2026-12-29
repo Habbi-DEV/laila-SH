@@ -1,6 +1,6 @@
 import sharp from 'sharp';
 import supabase from './_utils/db-client.js';
-import { SITE } from './_utils/http.js';
+import { host, SITE } from './_utils/http.js';
 import { effectivePrice } from './_utils/pricing.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -9,7 +9,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 async function photo(id, res) {
   const { data } = await supabase.from('product_variants').select('images').eq('id', id).maybeSingle();
   if (!data?.images?.[0]) return res.status(404).send('Photo introuvable');
-  const source = await fetch(new URL(data.images[0], SITE), { signal: AbortSignal.timeout(8000) });
+  const source = await host.photo(new URL(data.images[0], SITE));
   if (!source.ok) throw new Error(`photo ${source.status}`);
   const jpeg = await sharp(Buffer.from(await source.arrayBuffer())).resize(800, 800, { fit: 'cover' }).flatten({ background: '#fff' }).jpeg({ quality: 80 }).toBuffer();
   res.setHeader('Content-Type', 'image/jpeg');

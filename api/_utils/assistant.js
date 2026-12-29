@@ -141,13 +141,15 @@ async function askGemini(key, model, system, history, schema, retry = true) {
   let res, data;
   const parts = c => (Array.isArray(c) ? c.map(p => (p.image ? { inlineData: { mimeType: 'image/jpeg', data: p.image } } : { text: p.text })) : [{ text: c }]);
   const images = history.reduce((n, m) => n + (Array.isArray(m.content) ? m.content.filter(p => p.image).length : 0), 0);
+  // Le modèle principal a peu de temps : au-delà, le léger répond, la cliente attend moins. Une photo en demande un peu plus.
+  const limit = !retry || model === BACKUP ? 20_000 : images ? 14_000 : 9_000;
   const again = async () => {
     if (model === BACKUP) await new Promise(r => setTimeout(r, 1000));
     return askGemini(key, BACKUP, system, history, schema, false);
   };
   try {
     res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-      method: 'POST', signal: AbortSignal.timeout(20_000),
+      method: 'POST', signal: AbortSignal.timeout(limit),
       headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: system }] },
