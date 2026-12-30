@@ -61,7 +61,7 @@ export default function MessengerBot({ channel, model, modelName, free }: { chan
         {data?.ready && <IconBtn label={t('Actualiser', 'تحديث')} icon={RefreshCw} onClick={load} />}
       </div>
       <Notice msg={msg} onClose={() => setMsg(null)} className="mt-4" />
-      {data && !data.ready && <p className="mt-4 rounded-[14px] bg-lavender p-3 text-[15px]">{t('Ajoutez ces deux clés dans Vercel, puis redéployez :', 'أضف هذين المفتاحين في Vercel ثم أعد النشر:')} {keys.map(k => <bdi key={k} className="block mt-1 font-mono text-sm break-all">{k}</bdi>)}</p>}
+      {data && !data.ready && <p className="mt-4 rounded-[14px] bg-lavender p-3 text-[15px]">{t('Ajoutez ces deux clés dans Cloudflare :', 'أضف هذين المفتاحين في Cloudflare:')} {keys.map(k => <bdi key={k} className="block mt-1 font-mono text-sm break-all">{k}</bdi>)}</p>}
       {data?.ready && (
         <>
           <div className="mt-4">{data.on

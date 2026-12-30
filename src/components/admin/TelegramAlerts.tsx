@@ -40,7 +40,7 @@ export default function TelegramAlerts({ onChange }: { onChange: () => void }) {
             : t('Recevez chaque nouvelle commande sur votre téléphone, avec le nom, le numéro et le montant.', 'يصلك كل طلب جديد على هاتفك، مع الاسم والرقم والمبلغ.')}</p></div>
       </div>
       <Notice msg={msg} onClose={() => setMsg(null)} className="mt-4" />
-      {data && !data.ready && <p className="mt-4 rounded-[14px] bg-lavender p-3 text-[15px] break-words">{t('Il manque la clé du bot : ajoutez TELEGRAM_BOT_TOKEN dans Vercel, puis redéployez.', 'ينقص مفتاح البوت: أضف TELEGRAM_BOT_TOKEN في Vercel ثم أعد النشر.')}</p>}
+      {data && !data.ready && <p className="mt-4 rounded-[14px] bg-lavender p-3 text-[15px] break-words">{t('Il manque la clé du bot : ajoutez TELEGRAM_BOT_TOKEN dans Cloudflare.', 'ينقص مفتاح البوت: أضف TELEGRAM_BOT_TOKEN في Cloudflare.')}</p>}
       {data?.ready && !on && (
         <ol className="mt-4 space-y-3 text-[15px]">
           <li><p className="mb-2">{t('1. Ouvrez le bot et appuyez sur « Démarrer ».', '1. افتح البوت واضغط «ابدأ» (Start).')}</p>

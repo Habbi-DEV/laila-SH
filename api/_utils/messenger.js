@@ -56,7 +56,7 @@ async function graph(ch, method, path, body, key) {
   if (res.ok && !data?.error) return data;
   const e = data?.error || {};
   console.error(ch, path.split('?')[0], res.status, e.code, e.error_subcode, e.message);
-  if (e.code === 190) throw new HttpError(502, `${c.by} refuse la clé. Vérifiez ${c.token} dans Vercel.`, { code: `${c.code}_TOKEN` });
+  if (e.code === 190) throw new HttpError(502, `${c.by} refuse la clé. Vérifiez ${c.token} dans Cloudflare.`, { code: `${c.code}_TOKEN` });
   throw new HttpError(502, `${c.by} a refusé la demande.`, { code: `${c.code}_REFUSED`, reason: String(e.message || res.status).slice(0, 200) });
 }
 
@@ -74,7 +74,7 @@ function unlock(text) {
 const source = () => sign(secret('instagram'), token('instagram'));
 const savedToken = async () => {
   const [row] = await run(supabase.from('channel_tokens').select('*').eq('channel', 'instagram'));
-  return row?.source === source() ? { ...row, token: unlock(row.token) } : null; // clé changée dans Vercel : la nouvelle gagne
+  return row?.source === source() ? { ...row, token: unlock(row.token) } : null; // clé changée dans Cloudflare : la nouvelle gagne
 };
 async function currentToken(ch) {
   if (ch !== 'instagram') return token(ch);
@@ -121,13 +121,13 @@ export async function activeBot(ch) {
 // Vérifie la clé, abonne la page aux messages et rend ce qu'il faut garder.
 export async function connect(ch, model) {
   const c = CHANNELS[ch];
-  if (!ready(ch)) throw new HttpError(503, `${c.token} ou ${c.secret} manque dans Vercel.`, { code: `${c.code}_KEYS` });
+  if (!ready(ch)) throw new HttpError(503, `${c.token} ou ${c.secret} manque dans Cloudflare.`, { code: `${c.code}_KEYS` });
   if (!Object.hasOwn(MODELS, model) || !process.env[MODELS[model].by === 'gemini' ? 'GEMINI_API_KEY' : 'ANTHROPIC_API_KEY']) throw new HttpError(400, 'Modèle inconnu.');
   if (ch === 'instagram') return { model, ...await connectInstagram() };
   const app = await graph(ch, 'GET', 'app');
   // La clé dit elle-même à quelle page elle sert et ce qu'elle permet : seul pages_messaging est indispensable.
   const { data: info } = await graph(ch, 'GET', `debug_token?input_token=${encodeURIComponent(token())}`, null, `${app.id}|${secret()}`);
-  if (!info?.is_valid) throw new HttpError(502, 'Facebook refuse la clé de la page. Vérifiez META_PAGE_TOKEN dans Vercel.', { code: 'FB_TOKEN' });
+  if (!info?.is_valid) throw new HttpError(502, 'Facebook refuse la clé de la page. Vérifiez META_PAGE_TOKEN dans Cloudflare.', { code: 'FB_TOKEN' });
   const can = right => !!info.scopes?.includes(right);
   if (!info.profile_id || !can('pages_messaging')) throw new HttpError(502, 'Cette clé ne permet pas de répondre au nom de la page.', { code: 'FB_RIGHTS' });
   const page = can('pages_read_engagement') ? await graph(ch, 'GET', 'me?fields=name').catch(() => null) : null;
@@ -288,7 +288,7 @@ async function sendCards(chat, r) {
   }
 }
 
-// L'adresse des photos ne reste qu'en mémoire ; seule la ligne de résultat est gardée.
+// L'adresse des photos n'est jamais enregistrée en base (chez Cloudflare, elle passe par la file d'attente) ; seule la ligne de résultat est gardée.
 async function comparePhotos({ chat, mid, text, urls }) {
   const notes = [];
   try {
