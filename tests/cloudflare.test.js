@@ -1,6 +1,6 @@
 import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
-import { callApi, headersFile, imageRequest, isPreviewRobot, withHeaders } from '../cloudflare/adapter.js';
+import { callApi, headersFile, imageRequest, isPreviewRobot, withHeaders, mainAddress } from '../cloudflare/adapter.js';
 import { clientIp } from '../api/_utils/http.js';
 
 const call = (handler, o = {}, query) => callApi(handler, new Request('https://lailashoes.com/api/x?a=1&b=2&b=3', o), query);
@@ -56,4 +56,11 @@ test('photos : seulement celles de la boutique, aux tailles prévues', () => {
 test('aperçu réservé aux robots de partage', () => {
   assert.ok(isPreviewRobot('WhatsApp/2.23') && isPreviewRobot('facebookexternalhit/1.1'));
   assert.ok(!isPreviewRobot('Mozilla/5.0 (iPhone)') && !isPreviewRobot(null));
+});
+
+test('www et http mènent à l’adresse principale ; les autres adresses ne bougent pas', () => {
+  const to = u => mainAddress(new URL(u), 'https://boutique.test');
+  assert.equal(to('https://www.boutique.test/product/5?a=1'), 'https://boutique.test/product/5?a=1');
+  assert.equal(to('http://boutique.test/'), 'https://boutique.test/');
+  for (const u of ['https://boutique.test/shop', 'https://laila.compte.workers.dev/', 'http://localhost:8787/']) assert.equal(to(u), null);
 });

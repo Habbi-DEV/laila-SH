@@ -22,7 +22,7 @@ async function call(method, body = {}, timeout = 8000) {
     throw new HttpError(502, 'Telegram ne répond pas. Réessayez dans un instant.', { reason: err?.name });
   }
   if (data?.ok) return data.result;
-  if (res.status === 401 || res.status === 404) throw new HttpError(502, 'Telegram refuse la clé du bot. Vérifiez TELEGRAM_BOT_TOKEN dans Vercel.');
+  if (res.status === 401 || res.status === 404) throw new HttpError(502, 'Telegram refuse la clé du bot. Vérifiez TELEGRAM_BOT_TOKEN dans Cloudflare.');
   if (res.status === 403) throw new HttpError(502, 'Le bot est bloqué dans Telegram. Débloquez-le puis réessayez.');
   throw new HttpError(502, 'Telegram a refusé la demande. Réessayez.', { reason: String(data?.description || res.status).slice(0, 200) });
 }
@@ -47,7 +47,7 @@ export async function telegramStatus(admin) {
 
 // Cherche le message « Démarrer » envoyé depuis le téléphone de l'administrateur.
 export async function findChat(admin) {
-  if (!token()) throw new HttpError(503, 'TELEGRAM_BOT_TOKEN manque dans Vercel.');
+  if (!token()) throw new HttpError(503, 'TELEGRAM_BOT_TOKEN manque dans Cloudflare.');
   const hour = Math.floor(Date.now() / HOUR);
   const codes = [linkCode(admin, hour), linkCode(admin, hour - 1)].map(c => `/start ${c}`);
   const updates = await call('getUpdates', { offset: -100, limit: 100, allowed_updates: ['message'] });

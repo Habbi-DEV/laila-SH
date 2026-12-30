@@ -86,16 +86,16 @@ export function downloadCsv(name: string, rows: Record<string, string | number>[
 // --- Erreurs : le serveur répond en français ---
 
 const CODES: Record<string, [string, string]> = {
-  AI_KEY: ['La clé de ce modèle manque dans Vercel.', 'مفتاح هذا النموذج غير موجود في Vercel.'],
-  AI_REFUSED: ['La clé de ce modèle est refusée. Vérifiez-la dans Vercel. Une clé toute neuve demande une minute.', 'المفتاح مرفوض. تحقق منه في Vercel. المفتاح الجديد يحتاج إلى دقيقة ليعمل.'],
+  AI_KEY: ['La clé de ce modèle manque dans Cloudflare.', 'مفتاح هذا النموذج غير موجود في Cloudflare.'],
+  AI_REFUSED: ['La clé de ce modèle est refusée. Vérifiez-la dans Cloudflare. Une clé toute neuve demande une minute.', 'المفتاح مرفوض. تحقق منه في Cloudflare. المفتاح الجديد يحتاج إلى دقيقة ليعمل.'],
   AI_CREDIT: ['Le crédit Claude est épuisé. Rechargez votre compte.', 'انتهى رصيد Claude. أضف رصيدًا إلى حسابك.'],
   AI_BUSY: ['Limite de messages atteinte. Réessayez dans une minute, ou demain si elle revient.', 'وصلت إلى حد الرسائل. حاول بعد دقيقة، وإذا تكرر ذلك فحاول غدًا.'],
-  FB_KEYS: ['Une clé Meta manque dans Vercel.', 'ينقص مفتاح Meta في Vercel.'],
-  FB_TOKEN: ['Facebook refuse la clé de la page. Vérifiez META_PAGE_TOKEN et META_APP_SECRET dans Vercel.', 'Facebook يرفض مفتاح الصفحة. تحقق من META_PAGE_TOKEN وMETA_APP_SECRET في Vercel.'],
+  FB_KEYS: ['Une clé Meta manque dans Cloudflare.', 'ينقص مفتاح Meta في Cloudflare.'],
+  FB_TOKEN: ['Facebook refuse la clé de la page. Vérifiez META_PAGE_TOKEN et META_APP_SECRET dans Cloudflare.', 'Facebook يرفض مفتاح الصفحة. تحقق من META_PAGE_TOKEN وMETA_APP_SECRET في Cloudflare.'],
   FB_RIGHTS: ['Cette clé ne permet pas de répondre au nom de la page. Recréez-la dans Meta avec pages_messaging.', 'هذا المفتاح لا يسمح بالرد باسم الصفحة. أنشئه من جديد في Meta مع صلاحية pages_messaging.'],
   FB_REFUSED: ['Facebook a refusé la demande. Vérifiez les autorisations de la clé.', 'رفض Facebook الطلب. تحقق من صلاحيات المفتاح.'],
-  IG_KEYS: ['Une clé Instagram manque dans Vercel.', 'ينقص مفتاح Instagram في Vercel.'],
-  IG_TOKEN: ['Instagram refuse la clé. Refaites INSTAGRAM_TOKEN dans Meta, puis mettez-la dans Vercel.', 'Instagram يرفض المفتاح. أنشئ INSTAGRAM_TOKEN من جديد في Meta ثم ضعه في Vercel.'],
+  IG_KEYS: ['Une clé Instagram manque dans Cloudflare.', 'ينقص مفتاح Instagram في Cloudflare.'],
+  IG_TOKEN: ['Instagram refuse la clé. Refaites INSTAGRAM_TOKEN dans Meta, puis mettez-la dans Cloudflare.', 'Instagram يرفض المفتاح. أنشئ INSTAGRAM_TOKEN من جديد في Meta ثم ضعه في Cloudflare.'],
   IG_RIGHTS: ['Cette clé ne permet pas de lire le compte Instagram. Refaites-la dans Meta.', 'هذا المفتاح لا يسمح بقراءة حساب Instagram. أنشئه من جديد في Meta.'],
   IG_REFUSED: ['Instagram a refusé la demande. Vérifiez les autorisations de la clé.', 'رفض Instagram الطلب. تحقق من صلاحيات المفتاح.'],
   IG_DOWN: ['Instagram ne répond pas. Réessayez dans un instant.', 'Instagram لا يرد الآن. حاول بعد قليل.'],
@@ -112,7 +112,7 @@ const CODES: Record<string, [string, string]> = {
 };
 const MESSAGES: [RegExp, string][] = [
   [/bot n’a pas encore reçu/, 'لم تصل رسالتك إلى البوت بعد. افتح Telegram واضغط «ابدأ» ثم ارجع إلى هنا.'],
-  [/Telegram refuse la clé|TELEGRAM_BOT_TOKEN/, 'رفض Telegram مفتاح البوت. راجع TELEGRAM_BOT_TOKEN في Vercel.'],
+  [/Telegram refuse la clé|TELEGRAM_BOT_TOKEN/, 'رفض Telegram مفتاح البوت. راجع TELEGRAM_BOT_TOKEN في Cloudflare.'],
   [/bot est bloqué/, 'البوت محظور في Telegram. ارفع الحظر عنه ثم حاول مرة أخرى.'],
   [/Telegram (ne répond|a refusé)/, 'لا يستجيب Telegram الآن. حاول بعد قليل.'],
   [/Aucun téléphone n’est lié/, 'لا يوجد هاتف مربوط.'],
@@ -151,7 +151,7 @@ const MESSAGES: [RegExp, string][] = [
   [/limite un colis à (\S+)/, 'لا تقبل ZR Express طردًا يتجاوز $1 دج. لم يُنشأ أي طرد.'],
   [/numéro n’est pas encore disponible/, 'أُنشئ الطرد لدى ZR Express لكن رقمه لم يظهر بعد. اضغط مرة أخرى بعد لحظات، ولن يُنشأ مرتين.'],
   [/pas fourni le bordereau/, 'لم ترسل ZR Express الملصق. اطبعه من حسابك لديهم.'],
-  [/refuse la clé|refuse l’accès|ZR_API_KEY|ZR_TENANT_ID/, 'رفضت ZR Express الاتصال. راجع مفتاح ZR_API_KEY ورقم ZR_TENANT_ID في Vercel.'],
+  [/refuse la clé|refuse l’accès|ZR_API_KEY|ZR_TENANT_ID/, 'رفضت ZR Express الاتصال. راجع مفتاح ZR_API_KEY ورقم ZR_TENANT_ID في Cloudflare.'],
   [/ZR Express ne répond/, 'لا تستجيب ZR Express الآن. حاول بعد قليل.'],
 ];
 

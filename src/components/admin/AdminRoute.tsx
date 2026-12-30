@@ -61,7 +61,7 @@ export default function AdminRoute({ children }: { children: React.ReactNode }) 
   return (
     <AuthPage title={state === 'denied' ? t('Accès refusé', 'الدخول غير مسموح') : t('Vérification impossible', 'تعذّر التحقق')}
       text={state === 'denied'
-        ? t('Ce compte n’a pas accès à l’administration. S’il s’agit du vôtre, ajoutez son email à ADMIN_EMAILS dans Vercel puis redéployez.', 'ليس لهذا الحساب حق دخول لوحة التحكم. إن كان حسابك، أضف بريده إلى ADMIN_EMAILS في Vercel ثم أعد النشر.')
+        ? t('Ce compte n’a pas accès à l’administration. S’il s’agit du vôtre, ajoutez son email à ADMIN_EMAILS dans Cloudflare.', 'ليس لهذا الحساب حق دخول لوحة التحكم. إن كان حسابك، أضف بريده إلى ADMIN_EMAILS في Cloudflare.')
         : t('Vérifiez votre connexion puis réessayez.', 'تحقق من الإنترنت ثم حاول مرة أخرى.')}>
       <div className="grid grid-cols-1 gap-2.5">
         {state === 'error' && <Btn tone="main" onClick={() => setState('checking')}>{t('Réessayer', 'إعادة المحاولة')}</Btn>}

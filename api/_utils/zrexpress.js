@@ -30,8 +30,8 @@ function readKey() {
 
 function apiKey() {
   const { key } = readKey();
-  if (!key) throw new HttpError(503, 'ZR Express n’est pas configuré (ZR_API_KEY dans Vercel). Aucun colis créé.');
-  if (!/^[!-~]+$/.test(key)) throw new HttpError(503, 'La clé ZR_API_KEY contient des caractères impossibles : elle a été mal copiée. Copiez de nouveau le jeton complet dans Vercel, puis redéployez.');
+  if (!key) throw new HttpError(503, 'ZR Express n’est pas configuré (ZR_API_KEY dans Cloudflare). Aucun colis créé.');
+  if (!/^[!-~]+$/.test(key)) throw new HttpError(503, 'La clé ZR_API_KEY contient des caractères impossibles : elle a été mal copiée. Copiez de nouveau le jeton complet dans Cloudflare.');
   return key;
 }
 
@@ -40,7 +40,7 @@ const getTenant = () => readKey().tenant || cached('tenant', async () => {
   const { memberships } = await call('GET', '/users/profile', null, false);
   const active = (memberships || []).filter(m => m.tenantId && m.isActive !== false);
   const found = active.length === 1 ? active[0] : active.find(m => m.isDefault);
-  if (!found) throw new HttpError(502, 'Compte ZR Express introuvable à partir de la clé : ajoutez ZR_TENANT_ID dans Vercel.');
+  if (!found) throw new HttpError(502, 'Compte ZR Express introuvable à partir de la clé : ajoutez ZR_TENANT_ID dans Cloudflare.');
   return found.tenantId;
 });
 
@@ -57,10 +57,10 @@ async function call(method, path, body, withTenant = true) {
       : `Connexion à ZR Express impossible (${path}${err.cause?.code ? `, ${err.cause.code}` : ''}). Réessayez dans un instant.`);
   }
   // Ces deux refus arrivent sans explication dans la réponse.
-  if (res.status === 401) throw new HttpError(502, `ZR Express refuse la clé qui finit par « ${apiKey().slice(-4)} » (${apiKey().length} caractères). Comparez cette fin avec la colonne « Indice » dans API Rest > Jetons API : si elle n’y est pas, créez un jeton et remplacez ZR_API_KEY dans Vercel.`);
+  if (res.status === 401) throw new HttpError(502, `ZR Express refuse la clé qui finit par « ${apiKey().slice(-4)} » (${apiKey().length} caractères). Comparez cette fin avec la colonne « Indice » dans API Rest > Jetons API : si elle n’y est pas, créez un jeton et remplacez ZR_API_KEY dans Cloudflare.`);
   let data = null;
   try { data = JSON.parse(text); } catch { /* réponse non JSON */ }
-  if (res.status === 403 && !data?.detail) throw new HttpError(502, 'ZR Express refuse l’accès : votre compte n’a pas les droits nécessaires (supplier-admin), ou ZR_TENANT_ID est faux dans Vercel.');
+  if (res.status === 403 && !data?.detail) throw new HttpError(502, 'ZR Express refuse l’accès : votre compte n’a pas les droits nécessaires (supplier-admin), ou ZR_TENANT_ID est faux dans Cloudflare.');
   if (!res.ok || !data) {
     const errors = Array.isArray(data?.errors) ? data.errors.map(e => e?.description || e?.code).filter(Boolean).join(' ; ') : '';
     throw new HttpError(502, `ZR Express a refusé la demande (${res.status}) : ${errors || data?.detail || data?.title || 'réponse inattendue'}`);

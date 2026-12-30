@@ -17,7 +17,7 @@ const KEYS = { gemini: 'GEMINI_API_KEY', claude: 'ANTHROPIC_API_KEY' };
 const keyOf = by => String(process.env[KEYS[by]] || '').trim();
 export const readyProviders = () => ({ gemini: !!keyOf('gemini'), claude: !!keyOf('claude') });
 
-const refused = by => new HttpError(502, `La clé est refusée. Vérifiez ${KEYS[by]} dans Vercel.`, { code: 'AI_REFUSED' });
+const refused = by => new HttpError(502, `La clé est refusée. Vérifiez ${KEYS[by]} dans Cloudflare.`, { code: 'AI_REFUSED' });
 const busy = () => new HttpError(503, 'Limite de messages atteinte. Réessayez plus tard.', { code: 'AI_BUSY' });
 const down = () => new HttpError(502, 'Le service ne répond pas. Réessayez dans un instant.', { code: 'AI_DOWN' });
 
@@ -199,14 +199,14 @@ export function orderForm(shop, { product_id, color_id, size }) {
 
 export async function ask(model, system, history, schema) {
   const { by } = MODELS[model], key = keyOf(by);
-  if (!key) throw new HttpError(503, `${KEYS[by]} manque dans Vercel.`, { code: 'AI_KEY' });
+  if (!key) throw new HttpError(503, `${KEYS[by]} manque dans Cloudflare.`, { code: 'AI_KEY' });
   const { text, tokens, model: used } = await (by === 'gemini' ? askGemini : askClaude)(key, model, system, history, schema);
   return { text, cost: tokens.reduce((sum, n, i) => sum + n * MODELS[used].price[i], 0) / 1e6 };
 }
 
 export async function answer(history, model) {
   const { by } = MODELS[model];
-  if (!keyOf(by)) throw new HttpError(503, `${KEYS[by]} manque dans Vercel.`, { code: 'AI_KEY' });
+  if (!keyOf(by)) throw new HttpError(503, `${KEYS[by]} manque dans Cloudflare.`, { code: 'AI_KEY' });
   const shop = await readShop();
   const { text, cost } = await ask(model, instructions(shop), history, SCHEMA);
 

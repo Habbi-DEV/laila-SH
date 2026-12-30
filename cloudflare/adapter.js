@@ -63,6 +63,13 @@ export const headersFile = () => settings.headers.flatMap(({ source, headers }) 
   return paths.map(p => [p, ...headers.map(h => `  ${h.key}: ${h.value}`)].join('\n'));
 }).concat('https://:name.:account.workers.dev/*\n  X-Robots-Tag: noindex, nofollow').join('\n\n') + '\n';
 
+// www et http mènent à l'adresse principale, comme sur Vercel. null : l'adresse est déjà la bonne.
+export function mainAddress(url, site) {
+  const { host } = new URL(site);
+  if (url.host !== `www.${host}` && !(url.host === host && url.protocol === 'http:')) return null;
+  return site + url.pathname + url.search;
+}
+
 // Photo redimensionnée demandée par Img.tsx : mêmes tailles et mêmes adresses permises que sur Vercel.
 export function imageRequest(params) {
   const { sizes, qualities, remotePatterns } = settings.images;

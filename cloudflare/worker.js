@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:workers';
 import { host, SITE } from '../api/_utils/http.js';
-import { callApi, imageRequest, isPreviewRobot, withHeaders } from './adapter.js';
+import { callApi, imageRequest, isPreviewRobot, mainAddress, withHeaders } from './adapter.js';
 import sharp from './sharp.js';
 
 // Entrée du site chez Cloudflare. Vercel n'utilise pas ce dossier : il garde vercel.json et /api.
@@ -101,7 +101,8 @@ async function answer(request, ctx) {
 
 export default {
   async fetch(request, _env, ctx) {
-    const url = new URL(request.url);
+    const url = new URL(request.url), main = mainAddress(url, SITE);
+    if (main) return Response.redirect(main, 308);
     const response = await answer(request, ctx).catch(err => { // par exemple une clé absente chez Cloudflare
       console.error('site', url.pathname, err);
       return Response.json({ error: 'Erreur serveur. Veuillez réessayer dans un instant.' }, { status: 500 });

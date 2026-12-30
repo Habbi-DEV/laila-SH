@@ -3,6 +3,11 @@
   "name": "laila-shoes",
   "main": "cloudflare/worker.js",
   "compatibility_date": "2026-12-29",
+  "routes": [
+    { "pattern": "lailashoes.com", "custom_domain": true },
+    { "pattern": "www.lailashoes.com", "custom_domain": true }
+  ],
+  "workers_dev": true, // adresse de test, cachée à Google
   "alias": { "sharp": "./cloudflare/sharp.js" },
   // html_handling : /privacy.html doit garder cette adresse, elle est déclarée chez Meta.
   "assets": { "directory": "./dist", "binding": "ASSETS", "html_handling": "none", "not_found_handling": "none" },
@@ -13,6 +18,7 @@
     "producers": [{ "binding": "MESSAGES", "queue": "laila-messages" }],
     "consumers": [{ "queue": "laila-messages", "max_batch_size": 1, "max_batch_timeout": 0, "max_retries": 3 }]
   },
+  "limits": { "cpu_ms": 10000 }, // plafond par requête : une boucle folle ne coûte pas cher
   "keep_vars": true, // ADMIN_EMAILS se règle dans le tableau de bord Cloudflare
   "vars": { "NEXT_PUBLIC_SUPABASE_URL": "https://stqvefgssththrhkvmhq.supabase.co" },
   "observability": { "enabled": true, "traces": { "enabled": true } }

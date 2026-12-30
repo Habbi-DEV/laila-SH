@@ -76,8 +76,8 @@ export default function AdminAssistant() {
           <ol className="mt-3 space-y-2 list-decimal ps-5 text-[15px]">
             <li>{t('Ouvrez', 'افتح')} <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" className="font-semibold text-burgundy underline"><bdi>aistudio.google.com/apikey</bdi></a> {t('avec votre compte Google.', 'بحساب Google الخاص بك.')}</li>
             <li>{t('Appuyez sur « Create API key », puis copiez la clé.', 'اضغط «Create API key»، ثم انسخ المفتاح.')}</li>
-            <li>{t('Dans Vercel, ajoutez-la sous le nom', 'أضفه في Vercel بهذا الاسم')} <bdi className="font-mono text-sm">GEMINI_API_KEY</bdi></li>
-            <li>{t('Redéployez le site, puis rouvrez cette page.', 'أعد نشر الموقع، ثم افتح هذه الصفحة من جديد.')}</li>
+            <li>{t('Dans Cloudflare, ajoutez-la sous le nom', 'أضفه في Cloudflare بهذا الاسم')} <bdi className="font-mono text-sm">GEMINI_API_KEY</bdi></li>
+            <li>{t('Attendez une minute, puis rouvrez cette page.', 'انتظر دقيقة، ثم افتح هذه الصفحة من جديد.')}</li>
           </ol>
           <p className="mt-3 text-[13px] text-ink/70">{t('N’envoyez cette clé à personne. Claude marche aussi, avec', 'لا ترسل هذا المفتاح إلى أي شخص. يعمل Claude أيضًا بمفتاح')} <bdi className="font-mono">ANTHROPIC_API_KEY</bdi>.</p>
         </Card>
