@@ -8,6 +8,7 @@ const BASE = 'https://api.zrexpress.app/api/v1';
 export const TO_CONFIRM = ' (adresse à confirmer)';
 const MAX_AMOUNT = 150000; // plafond ZR par colis, livraison comprise
 const READY = 'pret_a_expedier'; // sans cet état, le colis reste une simple « commande reçue »
+const MIN_PRICE = 100; // ZR met 10 DA là où le service n'existe pas : ce n'est pas un vrai prix
 const HOUR = 60 * 60 * 1000;
 
 // Les anciennes versions inventaient un numéro "YLND<id commande><6 chiffres>" quand
@@ -227,6 +228,39 @@ export async function getZrLabel(tracking) {
   return { url };
 }
 
+// Ce qu'il faut changer pour avoir la même liste de communes que ZR Express.
+function compareCommunes(zrCommunes, site) {
+  const names = site.map(c => c.name), used = new Set(), plan = { rename: [], remove: [], add: [] };
+  for (const c of site) {
+    const found = findCommune(zrCommunes, c.name, names);
+    // Deux communes de la boutique pour une seule chez ZR : la seconde est en trop.
+    if (!found || used.has(found.territory.id)) { plan.remove.push(c); continue; }
+    used.add(found.territory.id);
+    if (found.approx) plan.rename.push({ ...c, to: found.territory.name.trim() });
+  }
+  const taken = new Set(zrCommunes.filter(z => used.has(z.id)).map(z => norm(z.name)));
+  for (const z of zrCommunes) {
+    if (used.has(z.id) || !norm(z.name) || taken.has(norm(z.name))) continue;
+    taken.add(norm(z.name));
+    plan.add.push({ name: z.name.trim() });
+  }
+  return plan;
+}
+
+export async function planCommunes(wilayas, communes) {
+  apiKey();
+  const territories = await getTerritories();
+  const plan = { rename: [], remove: [], add: [] };
+  for (const w of wilayas) {
+    const wilaya = findWilaya(territories, w.id, w.name);
+    const zrCommunes = wilaya ? territories.filter(t => t.parentId === wilaya.id) : [];
+    if (!zrCommunes.length) continue; // liste absente ou incomplète : on ne touche à rien
+    const part = compareCommunes(zrCommunes, communes.filter(c => c.wilaya_id === w.id));
+    for (const k of Object.keys(plan)) plan[k].push(...part[k].map(c => ({ ...c, wilaya_id: w.id, wilaya: w.name })));
+  }
+  return plan;
+}
+
 // Contrôle sans rien créer : accès, communes reconnues, écarts de prix.
 export async function checkZr(wilayas, communes) {
   apiKey();
@@ -237,13 +271,14 @@ export async function checkZr(wilayas, communes) {
   const priceOf = (rate, type) => {
     const p = rate?.deliveryPrices?.find(d => d.deliveryType === type);
     const value = p?.discountedPrice ?? p?.price;
-    return value > 0 ? Number(value) : null;
+    return value >= MIN_PRICE ? Number(value) : null;
   };
   const rateById = new Map(rates.map(r => [r.toTerritoryId, r]));
-  const missing_wilayas = [], unknown_communes = [], similar_communes = [], prices = [];
+  const missing_wilayas = [], unknown_communes = [], similar_communes = [], no_home = [], varied_prices = [], prices = [], seen = new Set();
   for (const w of wilayas) {
     const wilaya = findWilaya(territories, w.id, w.name);
     if (!wilaya) { missing_wilayas.push(w.name); continue; }
+    seen.add(wilaya.id);
     const zrCommunes = territories.filter(t => t.parentId === wilaya.id);
     const site = communes.filter(c => c.wilaya_id === w.id).map(c => c.name);
     for (const name of site) {
@@ -252,13 +287,21 @@ export async function checkZr(wilayas, communes) {
       else if (found.approx) similar_communes.push(`${name} → ${found.territory.name} (${w.name})`);
     }
 
+    for (const c of zrCommunes) if (c.delivery?.hasHomeDelivery === false) no_home.push(`${c.name} (${w.name})`);
+
     // Le prix le plus cher de la wilaya : c'est lui qui peut faire perdre de l'argent.
     const max = type => {
       const values = [wilaya, ...zrCommunes].map(t => priceOf(rateById.get(t.id), type)).filter(v => v !== null);
+      if (new Set(values).size > 1 && !varied_prices.includes(w.name)) varied_prices.push(w.name);
       return values.length ? Math.max(...values) : null;
     };
     const row = { id: w.id, name: w.name, home: Number(w.home_shipping_price), zr_home: max('home'), desk: Number(w.desk_shipping_price), zr_desk: max('pickup-point') };
     if ((row.zr_home !== null && row.zr_home !== row.home) || (row.zr_desk !== null && row.zr_desk !== row.desk)) prices.push(row);
   }
-  return { hubs: hubs.length, ready_state: !!stateId, has_rates: rates.length > 0, missing_wilayas, unknown_communes, similar_communes, prices };
+  const extra_wilayas = territories.filter(t => t.level === 'wilaya' && !seen.has(t.id) && rateById.has(t.id)).map(t => t.name);
+  const plan = await planCommunes(wilayas, communes);
+  return {
+    hubs: hubs.length, ready_state: !!stateId, has_rates: rates.length > 0, missing_wilayas, extra_wilayas, unknown_communes, similar_communes, no_home, varied_prices, prices,
+    communes: { rename: plan.rename.map(c => `${c.name} → ${c.to} (${c.wilaya})`), remove: plan.remove.map(c => `${c.name} (${c.wilaya})`), add: plan.add.map(c => `${c.name} (${c.wilaya})`) },
+  };
 }

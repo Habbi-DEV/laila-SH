@@ -341,8 +341,44 @@ test('vérification ZR Express : écarts signalés, aucun colis créé', async t
   assert.deepEqual(body.similar_communes, ['Ouled Fayet → Ould Fayet (Alger)']);
   assert.deepEqual(body.prices, [{ id: 16, name: 'Alger', home: 600, zr_home: 650, desk: 500, zr_desk: 400 }]);
   assert.equal(zr.parcels.length, 0);
+  // 10 DA : prix fictif de ZR, jamais proposé.
+  db.wilayas.push({ id: 31, name: 'Oran', home_shipping_price: 900, desk_shipping_price: 650 });
+  zr.rates = [{ toTerritoryId: 'w31', deliveryPrices: [{ deliveryType: 'home', price: 750 }, { deliveryType: 'pickup-point', price: 10 }] }];
+  const oran = (await call(orders, 'POST', { type: 'carrier-check' }, {})).body.prices.find(p => p.id === 31);
+  assert.deepEqual([oran.zr_home, oran.zr_desk], [750, null]);
   zr.fail = (m, p) => p === '/parcels/search' && new Response('{}', { status: 400 });
   assert.equal((await call(orders, 'POST', { type: 'carrier-check' }, {})).code, 502);
+});
+
+test('communes : même liste que ZR Express, sans perdre celles des commandes', async t => {
+  db.communes.push({ id: 6, wilaya_id: 16, name: 'Hydra' }, { id: 7, wilaya_id: 16, name: 'Ouled Fayet' }, { id: 8, wilaya_id: 16, name: 'Inconnue' });
+  await place({ commune_id: 8 });
+  const send = body => call(orders, 'POST', { type: 'communes-sync' }, body);
+  assert.equal((await send({})).code, 403);
+  state.user = ADMIN;
+  const zr = connectZr(t);
+  const { communes: plan } = (await call(orders, 'POST', { type: 'carrier-check' }, {})).body;
+  assert.deepEqual(plan.rename, ['Ouled Fayet → Ould Fayet (Alger)']);
+  assert.deepEqual(plan.remove, ['Hydra (Alger)', 'Inconnue (Alger)']);
+  assert.ok(plan.add.includes('Kouba (Alger)'));
+  assert.ok(!plan.add.some(n => /ezzouar/i.test(n)));
+
+  const before = structuredClone(db.communes);
+  assert.equal((await send({ add: 0, rename: 1, remove: 2 })).body.code, 'ZR_CHANGED');
+  assert.deepEqual(db.communes, before);
+  const r = await send({ add: plan.add.length, rename: 1, remove: 2 });
+  assert.equal(r.code, 200);
+  assert.deepEqual(r.body.kept, ['Inconnue']);
+  const names = db.communes.map(c => c.name);
+  assert.ok(names.includes('Kouba') && names.includes('Ould Fayet') && names.includes('Inconnue') && names.includes('Bab Ezzouar'));
+  assert.ok(!names.includes('Hydra') && !names.includes('Ouled Fayet'));
+  assert.equal(zr.parcels.length, 0);
+
+  // Réponse vide de ZR : rien ne bouge.
+  zr.territories.length = 0; clearCache();
+  const same = structuredClone(db.communes);
+  assert.equal((await send({ add: 0, rename: 0, remove: 0 })).code, 200);
+  assert.deepEqual(db.communes, same);
 });
 
 test('catalogue : brouillons cachés au public', async () => {

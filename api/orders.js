@@ -5,7 +5,7 @@ import { HttpError, sendError, clientIp } from './_utils/http.js';
 import { rateLimit } from './_utils/limit.js';
 import { PUBLIC_LIMITS, buildTrustedItems, productsTotal } from './_utils/pricing.js';
 import { reserveStock, releaseStock, logStock } from './_utils/stock.js';
-import { TO_CONFIRM, createZrParcel, getZrLabel, checkZr, isFakeTracking } from './_utils/zrexpress.js';
+import { TO_CONFIRM, createZrParcel, getZrLabel, checkZr, planCommunes, isFakeTracking } from './_utils/zrexpress.js';
 import { normalizePhone } from './_utils/phone.js';
 import { CLOSED_WILAYAS, openOnly } from './_utils/wilayas.js';
 import { findPromo, readSettings, withPromo } from './_utils/settings.js';
@@ -391,11 +391,48 @@ async function orderLabel({ order_id }) {
   return getZrLabel(t.tracking_number);
 }
 
-async function checkCarrier() {
+async function readPlaces() {
   const { data: wilayas, error } = await supabase.from('wilayas').select('*').order('id', { ascending: true });
   if (error) throw error;
-  const communes = await fetchAll(() => supabase.from('communes').select('id,name,wilaya_id').order('id', { ascending: true }));
-  return checkZr(openOnly(wilayas), communes);
+  const communes = await fetchAll(() => supabase.from('communes').select('id,name,name_ar,wilaya_id').order('id', { ascending: true }));
+  return [openOnly(wilayas), communes];
+}
+
+const checkCarrier = async () => checkZr(...await readPlaces());
+
+const MAX_REMOVED = 60; // au-delà, la réponse de ZR est sans doute incomplète
+
+// Même liste de communes que ZR Express. L'administrateur a vu les nombres : s'ils ont changé, il revoit d'abord la liste.
+async function syncCommunes(admin, b) {
+  const plan = await planCommunes(...await readPlaces());
+  const counts = Object.fromEntries(Object.entries(plan).map(([k, v]) => [k, v.length]));
+  if (Object.entries(counts).some(([k, n]) => Number(b[k]) !== n)) throw new HttpError(409, 'La liste ZR Express vient de changer. Relancez la comparaison.', { code: 'ZR_CHANGED' });
+  if (counts.remove > MAX_REMOVED) throw new HttpError(409, 'Trop de communes à retirer : la liste ZR Express semble incomplète.', { code: 'ZR_PARTIAL' });
+
+  // D'abord les ajouts : en cas d'échec, aucune commune n'a disparu.
+  if (counts.add) {
+    const { error } = await supabase.from('communes').insert(plan.add.map(({ name, wilaya_id }) => ({ name, wilaya_id })));
+    if (error) throw error;
+  }
+  for (const c of plan.rename) {
+    const { error } = await supabase.from('communes').update({ name: c.to }).eq('id', c.id);
+    if (error) throw error;
+  }
+  let kept = [];
+  if (counts.remove) {
+    const ids = plan.remove.map(c => c.id);
+    const { data: used, error } = await supabase.from('orders').select('commune_id').in('commune_id', ids);
+    if (error) throw error;
+    const busy = new Set(used.map(o => o.commune_id)); // une ancienne commande garde sa commune
+    kept = plan.remove.filter(c => busy.has(c.id)).map(c => c.name);
+    const { error: derr } = await supabase.from('communes').delete().in('id', ids.filter(id => !busy.has(id)));
+    if (derr) throw derr;
+  }
+  await logEvent(admin, 'communes.sync', { target: 'ZR Express', detail: {
+    add: plan.add.map(c => [c.wilaya_id, c.name]), rename: plan.rename.map(c => [c.id, c.name, c.to]),
+    remove: plan.remove.map(c => [c.id, c.wilaya_id, c.name, c.name_ar || null]), kept,
+  } });
+  return { ...counts, remove: counts.remove - kept.length, kept };
 }
 
 async function updateStatus(admin, { id, status }) {
@@ -462,6 +499,7 @@ export default async function handler(req, res) {
       if (type === 'shipping') return res.status(200).json(await shipOrder(admin, req.body || {}));
       if (type === 'label') return res.status(200).json(await orderLabel(req.body || {}));
       if (type === 'carrier-check') return res.status(200).json(await checkCarrier());
+      if (type === 'communes-sync') return res.status(200).json(await syncCommunes(admin, req.body || {}));
     }
 
     if (req.method === 'PUT') {
