@@ -103,6 +103,8 @@ const CODES: Record<string, [string, string]> = {
   AI_DOWN: ['Le service ne répond pas. Réessayez dans un instant.', 'الخدمة لا ترد الآن. حاول بعد قليل.'],
   STOCK_CHANGED: ['Le stock vient de changer (une vente, sans doute). Vérifiez la nouvelle valeur puis recommencez.', 'تغيّر المخزون قبل قليل، ربما بسبب بيع. راجع العدد الجديد ثم أعد المحاولة.'],
   ORDER_CHANGED: ['Cette commande vient d’être modifiée ailleurs. Rouvrez-la puis recommencez.', 'عُدِّل هذا الطلب قبل قليل من مكان آخر. افتحه من جديد ثم أعد المحاولة.'],
+  ZR_CHANGED: ['La liste ZR Express vient de changer. Relancez la comparaison.', 'تغيّرت قائمة ZR Express قبل قليل. أعد المقارنة.'],
+  ZR_PARTIAL: ['La liste ZR Express semble incomplète. Rien n’a été changé.', 'تبدو قائمة ZR Express ناقصة. لم يتغير شيء.'],
   ORDER_LOCKED: ['Cette commande est déjà expédiée : elle ne peut plus être modifiée.', 'أُرسل هذا الطلب، ولا يمكن تعديله.'],
   UNAVAILABLE: ['Un des articles n’existe plus. Retirez-le puis réessayez.', 'أحد المنتجات لم يعد موجودًا. احذفه ثم أعد المحاولة.'],
   MFA_REQUIRED: ['Saisissez le code de votre application de validation.', 'أدخل الرمز من تطبيق التحقق.'],
@@ -197,6 +199,7 @@ export function describeEvent(e: Row): string {
       return tr(`Produit modifié : ${e.target}`, `عُدِّل المنتج ${e.target}`) + (more.length ? tr(` (${more.join(', ')})`, ` (${more.join('، ')})`) : '');
     }
     case 'shipping.price': return tr(`Prix de livraison modifiés : ${e.target}`, `غُيِّر سعر التوصيل إلى ${e.target}`);
+    case 'communes.sync': return tr('Communes alignées sur ZR Express', 'طُبّقت قائمة بلديات ZR Express');
     case 'customer.block': return tr(`Client bloqué : ${e.target}`, `حُظر الزبون ${e.target}`);
     case 'customer.unblock': return tr(`Client débloqué : ${e.target}`, `رُفع الحظر عن ${e.target}`);
     case 'security.login': return tr('Connexion à l’administration', 'دخول إلى لوحة التحكم');

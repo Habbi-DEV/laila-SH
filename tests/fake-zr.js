@@ -32,7 +32,7 @@ export function fakeZr() {
     }
     if (path === '/delivery-pricing/rates') {
       const prices = (home, desk) => [{ deliveryType: 'home', price: home }, { deliveryType: 'pickup-point', price: desk }, { deliveryType: 'return', price: 200 }];
-      return Response.json({ rates: [{ toTerritoryId: 'c-bez', deliveryPrices: prices(600, 400) }, { toTerritoryId: 'c-reg', deliveryPrices: prices(650, 400) }] });
+      return Response.json({ rates: [{ toTerritoryId: 'c-bez', deliveryPrices: prices(600, 400) }, { toTerritoryId: 'c-reg', deliveryPrices: prices(650, 400) }, ...(zr.rates || [])] });
     }
     if (path === '/parcels/labels/individual') return Response.json({ parcelLabelFiles: b.trackingNumbers.map(n => ({ trackingNumber: n, fileUrl: `https://labels.example/${n}.html` })), failedTrackingNumbers: [] });
     if (path === '/parcels' && method === 'POST') {

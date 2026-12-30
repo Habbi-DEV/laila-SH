@@ -25,6 +25,10 @@ export interface CarrierCheck {
   missing_wilayas: string[];
   unknown_communes: string[];
   similar_communes: string[];
+  extra_wilayas: string[];
+  no_home: string[];
+  varied_prices: string[];
+  communes: { rename: string[]; remove: string[]; add: string[] };
   prices: { id: number; name: string; home: number; zr_home: number | null; desk: number; zr_desk: number | null }[];
 }
 
@@ -213,6 +217,7 @@ export const OrdersAPI = {
   createShippingParcel: (order_id: string | number, hub_id?: string) =>
     api<{ tracking_number: string; note: string | null }>('/api/orders?type=shipping', { method: 'POST', ...jbody({ order_id, hub_id }) }),
   getLabel: (order_id: number) => api<{ url: string }>('/api/orders?type=label', { method: 'POST', ...jbody({ order_id }) }),
+  syncCommunes: (counts: { rename: number; remove: number; add: number }) => api<{ rename: number; remove: number; add: number; kept: string[] }>('/api/orders?type=communes-sync', { method: 'POST', ...jbody(counts) }),
   checkCarrier: () => api<CarrierCheck>('/api/orders?type=carrier-check', { method: 'POST', ...jbody({}) })
 };
 
